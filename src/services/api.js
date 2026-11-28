@@ -17,18 +17,48 @@ import {
 } from '../utils/imageUpload.js';
 import { isDesignatedManager } from './commissionEngine.js';
 
-export function mapPartnerRow(p, docFallback = null) {
+function getDesignatedManagerCache() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem('hh_designated_managers');
+      if (raw) return JSON.parse(raw);
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function setDesignatedManagerCache(partnerId, isDesignated) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage && partnerId) {
+      const current = getDesignatedManagerCache();
+      current[partnerId] = Boolean(isDesignated);
+      window.localStorage.setItem('hh_designated_managers', JSON.stringify(current));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function mapPartnerRow(p, docFallback = null, managerFallback = null) {
   if (!p) return null;
   const hasNativeFront = Object.prototype.hasOwnProperty.call(p, 'id_card_front');
   const hasNativeBack = Object.prototype.hasOwnProperty.call(p, 'id_card_back');
   const rawFront = hasNativeFront ? p.id_card_front : (docFallback?.idCardFront ?? null);
   const rawBack = hasNativeBack ? p.id_card_back : (docFallback?.idCardBack ?? null);
 
-  const isDesignated = p.is_designated_manager !== undefined
-    ? Boolean(p.is_designated_manager)
-    : (p.isDesignatedManager !== undefined
-      ? Boolean(p.isDesignatedManager)
-      : isDesignatedManager(p));
+  const hasNativeManager = Object.prototype.hasOwnProperty.call(p, 'is_designated_manager');
+  let isDesignated;
+  if (hasNativeManager) {
+    isDesignated = Boolean(p.is_designated_manager);
+  } else if (managerFallback !== null && managerFallback !== undefined) {
+    isDesignated = Boolean(managerFallback);
+  } else if (p.isDesignatedManager !== undefined) {
+    isDesignated = Boolean(p.isDesignatedManager);
+  } else {
+    isDesignated = isDesignatedManager(p);
+  }
 
   return {
     id: p.id,
@@ -116,10 +146,49 @@ export async function fetchAllData() {
       }
     }
 
+    // Fallback đọc trạng thái Quản lý kinh doanh (is_designated_manager) nếu DB chưa có cột
+    const designatedManagerMap = new Map();
+    const hasNativeManagerCol =
+      Array.isArray(partnersData) &&
+      partnersData.length > 0 &&
+      Object.prototype.hasOwnProperty.call(partnersData[0], 'is_designated_manager');
+
+    // 1. Nạp từ local cache
+    const localManagerCache = getDesignatedManagerCache();
+    Object.entries(localManagerCache).forEach(([pid, val]) => {
+      designatedManagerMap.set(pid, Boolean(val));
+    });
+
+    // 2. Nếu DB chưa có cột native, đọc fallback từ audit_logs
+    if (!hasNativeManagerCol) {
+      try {
+        const { data: mgrLogs, error: mgrErr } = await supabase
+          .from('audit_logs')
+          .select('payload, created_at')
+          .eq('action', 'PARTNER_DESIGNATED_MANAGER')
+          .order('created_at', { ascending: false })
+          .limit(300);
+
+        if (!mgrErr && Array.isArray(mgrLogs)) {
+          for (const row of mgrLogs) {
+            const pid = row?.payload?.partner_id;
+            if (pid && !designatedManagerMap.has(pid)) {
+              designatedManagerMap.set(pid, Boolean(row.payload?.is_designated_manager));
+            }
+          }
+        }
+      } catch {
+        // Bỏ qua nếu audit_logs bị hạn chế
+      }
+    }
+
     return {
       isServer: true,
       data: {
-        partners: (partnersData || []).map(p => mapPartnerRow(p, kycDocMap.get(p.id) || null)),
+        partners: (partnersData || []).map(p => {
+          const managerFallback = designatedManagerMap.has(p.id) ? designatedManagerMap.get(p.id) : null;
+          return mapPartnerRow(p, kycDocMap.get(p.id) || null, managerFallback);
+        }),
         services: (servicesData || []).map(s => ({
           id: s.id,
           code: s.code,
@@ -385,6 +454,11 @@ export async function apiSavePartner(partner) {
       ? Boolean(partner.isDesignatedManager)
       : isDesignatedManager(partner);
 
+    // Lưu cache local ngay lập tức để giữ trạng thái cho phiên làm việc
+    if (partner.id) {
+      setDesignatedManagerCache(partner.id, isDesignated);
+    }
+
     const record = {
       ...(isEdit ? { id: partner.id } : { id: generateUuid() }),
       code: partner.code,
@@ -417,6 +491,24 @@ export async function apiSavePartner(partner) {
       error = retryRes.error;
 
       if (!error && data) {
+        // Cập nhật lại local cache theo ID thực tế của bản ghi
+        setDesignatedManagerCache(data.id, isDesignated);
+
+        // Lưu fallback trạng thái Quản lý kinh doanh vào audit_logs nếu DB chưa có cột native
+        try {
+          await supabase.from('audit_logs').insert({
+            action: 'PARTNER_DESIGNATED_MANAGER',
+            entity: 'PARTNER',
+            payload: {
+              partner_id: data.id,
+              partner_code: data.code,
+              is_designated_manager: isDesignated
+            }
+          });
+        } catch {
+          // Bỏ qua nếu audit_logs bị lỗi
+        }
+
         const nextFront = partner.idCardFront || null;
         const nextBack = partner.idCardBack || null;
         docFallback = { idCardFront: nextFront, idCardBack: nextBack };
@@ -460,9 +552,13 @@ export async function apiSavePartner(partner) {
       return { ok: false, error: error.message };
     }
 
+    const mapped = mapPartnerRow(data, docFallback, isDesignated);
     return {
       ok: true,
-      data: mapPartnerRow(data, docFallback)
+      data: {
+        ...mapped,
+        isDesignatedManager: isDesignated
+      }
     };
   } catch (err) {
     console.error('[apiSavePartner exception]:', err);

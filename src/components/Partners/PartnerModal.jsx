@@ -130,6 +130,7 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
     try {
       const ok = await onSave({
         ...formData,
+        isDesignatedManager: Boolean(formData.isDesignatedManager),
         parentId: (formData.parentId && isUuid(formData.parentId)) ? formData.parentId : null,
         id: activePartnerId,
         idCardFront: formData.idCardFront || null,
