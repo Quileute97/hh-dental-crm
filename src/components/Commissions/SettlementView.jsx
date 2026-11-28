@@ -9,12 +9,15 @@ import {
   CreditCard, 
   FileText,
   AlertCircle,
-  Gift
+  Gift,
+  QrCode,
+  X
 } from 'lucide-react';
 import { formatVND, formatDate } from '../../utils/formatters';
 import { exportSettlementToCSV } from '../../services/exportService';
 import { useAuth } from '../../context/AuthContext';
 import { can } from '../../config/permissions';
+import { isValidImageSource } from '../../utils/imageUpload';
 
 export default function SettlementView({ 
   month, 
@@ -25,6 +28,7 @@ export default function SettlementView({
 }) {
   const { role } = useAuth();
   const [loadingPartnerId, setLoadingPartnerId] = useState(null);
+  const [previewQrRow, setPreviewQrRow] = useState(null);
   const {
     periodRevenue = 0,
     totalCtvCommission = 0,
@@ -256,11 +260,26 @@ export default function SettlementView({
                       {formatVND(row.total)}
                     </td>
 
-                    {/* Ngân hàng */}
+                    {/* Ngân hàng & Mã QR chuyển khoản */}
                     <td className="py-3 px-3 sm:px-4">
-                      <div className="font-medium text-slate-800">{row.bankName || 'N/A'}</div>
-                      <div className="font-mono text-[11px] text-slate-500">
-                        {row.bankAccountNo ? `${row.bankAccountNo} (${row.bankAccountName || ''})` : 'Chưa cập nhật'}
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="font-medium text-slate-800">{row.bankName || 'N/A'}</div>
+                          <div className="font-mono text-[11px] text-slate-500">
+                            {row.bankAccountNo ? `${row.bankAccountNo} (${row.bankAccountName || ''})` : 'Chưa cập nhật'}
+                          </div>
+                        </div>
+                        {isValidImageSource(row.bankQrImage) && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewQrRow(row)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 shrink-0 transition-colors cursor-pointer"
+                            title={`Xem & quét mã QR ngân hàng của ${row.partnerName}`}
+                          >
+                            <QrCode className="w-3.5 h-3.5 text-sky-600" />
+                            <span>Quét QR</span>
+                          </button>
+                        )}
                       </div>
                     </td>
 
@@ -362,6 +381,55 @@ export default function SettlementView({
               >
                 Đồng ý chốt lại
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal xem & quét QR Ngân hàng của đối tác */}
+      {previewQrRow && isValidImageSource(previewQrRow.bankQrImage) && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setPreviewQrRow(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full overflow-hidden shadow-xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs">
+                <QrCode className="w-4 h-4 text-sky-600" />
+                <span>QR Chuyển Khoản Đối Tác</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewQrRow(null)}
+                className="w-7 h-7 rounded-md hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                <div className="font-bold text-slate-900 text-sm">{previewQrRow.partnerName}</div>
+                <div className="text-slate-600">
+                  Ngân hàng: <strong className="text-slate-800">{previewQrRow.bankName || 'Chưa cập nhật'}</strong>
+                </div>
+                <div className="text-slate-600 font-mono">
+                  STK: <strong className="text-slate-900">{previewQrRow.bankAccountNo || '—'}</strong>
+                  {previewQrRow.bankAccountName ? ` (${previewQrRow.bankAccountName})` : ''}
+                </div>
+                <div className="pt-1.5 border-t border-slate-200 flex items-center justify-between tabular-nums">
+                  <span className="text-slate-600">Tổng phải trả kỳ {month}:</span>
+                  <strong className="text-sky-700 text-sm">{formatVND(previewQrRow.total)}</strong>
+                </div>
+              </div>
+              <div className="flex items-center justify-center bg-white rounded-xl border border-slate-200 p-3">
+                <img
+                  src={previewQrRow.bankQrImage}
+                  alt={`QR Ngân hàng ${previewQrRow.partnerName}`}
+                  className="max-w-full max-h-[55vh] object-contain rounded"
+                />
+              </div>
             </div>
           </div>
         </div>

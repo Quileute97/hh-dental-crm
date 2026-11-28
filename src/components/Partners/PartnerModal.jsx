@@ -4,6 +4,7 @@ import { validateParentAssignment, isDesignatedManager } from '../../services/co
 import { generateUuid, isUuid } from '../../utils/uuid';
 import { buildPartnerReferralLink } from '../../utils/referral';
 import PartnerIdCardUploader from './PartnerIdCardUploader';
+import PartnerBankQrUploader from './PartnerBankQrUploader';
 
 export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, partners, defaultParentId }) {
   const [pendingPartnerId, setPendingPartnerId] = useState(() => generateUuid());
@@ -18,6 +19,7 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
     bankName: 'Vietcombank',
     bankAccountNo: '',
     bankAccountName: '',
+    bankQrImage: '',
     idCardFront: '',
     idCardBack: '',
   });
@@ -25,6 +27,7 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
   const [error, setError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [isUploadingIdCard, setIsUploadingIdCard] = useState(false);
+  const [isUploadingBankQr, setIsUploadingBankQr] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -45,6 +48,7 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
         bankName: partnerToEdit.bankName || 'Vietcombank',
         bankAccountNo: partnerToEdit.bankAccountNo || '',
         bankAccountName: partnerToEdit.bankAccountName || '',
+        bankQrImage: partnerToEdit.bankQrImage || '',
         idCardFront: partnerToEdit.idCardFront || '',
         idCardBack: partnerToEdit.idCardBack || '',
       });
@@ -65,6 +69,7 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
         bankName: 'Vietcombank',
         bankAccountNo: '',
         bankAccountName: '',
+        bankQrImage: '',
         idCardFront: '',
         idCardBack: '',
       });
@@ -72,6 +77,7 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
     setError('');
     setCopiedLink(false);
     setIsUploadingIdCard(false);
+    setIsUploadingBankQr(false);
     setIsSaving(false);
   }, [partnerToEdit, defaultParentId, isOpen]);
 
@@ -101,9 +107,11 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
     }));
   }
 
+  const isBusyUploading = isUploadingIdCard || isUploadingBankQr;
+
   async function handleSubmit(e) {
     e.preventDefault();
-    if (isUploadingIdCard || isSaving) return;
+    if (isBusyUploading || isSaving) return;
     setError('');
 
     if (!formData.name.trim()) {
@@ -133,9 +141,10 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
         isDesignatedManager: Boolean(formData.isDesignatedManager),
         parentId: (formData.parentId && isUuid(formData.parentId)) ? formData.parentId : null,
         id: activePartnerId,
+        bankQrImage: formData.bankQrImage || null,
         idCardFront: formData.idCardFront || null,
         idCardBack: formData.idCardBack || null,
-        hadIdCardDocs: Boolean(partnerToEdit?.idCardFront || partnerToEdit?.idCardBack),
+        hadIdCardDocs: Boolean(partnerToEdit?.idCardFront || partnerToEdit?.idCardBack || partnerToEdit?.bankQrImage),
         title: formData.parentId ? `Đối tác Tuyến ${formData.depth}` : 'Bác sĩ Sáng lập (Gốc)',
       });
       if (ok !== false) {
@@ -323,9 +332,9 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
               </div>
             )}
 
-            {/* Ngân hàng chuyển khoản */}
-            <div className="space-y-2">
-              <span className="block font-semibold text-slate-700">Thông tin tài khoản nhận thanh toán</span>
+            {/* Ngân hàng chuyển khoản & Ảnh QR Ngân hàng */}
+            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
+              <span className="block font-semibold text-slate-800">Thông tin tài khoản nhận thanh toán &amp; QR Ngân hàng</span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <select
@@ -340,6 +349,13 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
                     <option value="VPBank">VPBank</option>
                     <option value="BIDV">BIDV</option>
                     <option value="VietinBank">VietinBank</option>
+                    <option value="TPBank">TPBank</option>
+                    <option value="Sacombank">Sacombank</option>
+                    <option value="VIB">VIB</option>
+                    <option value="Agribank">Agribank</option>
+                    <option value="MSB">MSB</option>
+                    <option value="HDBank">HDBank</option>
+                    <option value="OCB">OCB</option>
                   </select>
                 </div>
                 <div>
@@ -348,7 +364,7 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
                     value={formData.bankAccountNo}
                     onChange={e => setFormData({ ...formData, bankAccountNo: e.target.value })}
                     placeholder="Số tài khoản ngân hàng"
-                    className="w-full px-3 py-2 sm:py-1.5 border border-slate-300 rounded font-mono text-base sm:text-xs focus:ring-1 focus:ring-sky-500 focus:outline-none"
+                    className="w-full px-3 py-2 sm:py-1.5 border border-slate-300 rounded bg-white font-mono text-base sm:text-xs focus:ring-1 focus:ring-sky-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -357,10 +373,18 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
                     value={formData.bankAccountName}
                     onChange={e => setFormData({ ...formData, bankAccountName: e.target.value.toUpperCase() })}
                     placeholder="Tên chủ tài khoản"
-                    className="w-full px-3 py-2 sm:py-1.5 border border-slate-300 rounded text-base sm:text-xs focus:ring-1 focus:ring-sky-500 focus:outline-none uppercase"
+                    className="w-full px-3 py-2 sm:py-1.5 border border-slate-300 rounded bg-white text-base sm:text-xs focus:ring-1 focus:ring-sky-500 focus:outline-none uppercase"
                   />
                 </div>
               </div>
+
+              <PartnerBankQrUploader
+                partnerId={activePartnerId}
+                qrUrl={formData.bankQrImage}
+                onChangeQr={url => setFormData(prev => ({ ...prev, bankQrImage: url || '' }))}
+                onUploadingChange={setIsUploadingBankQr}
+                disabled={isSaving}
+              />
             </div>
           </div>
 
@@ -375,11 +399,11 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
             </button>
             <button
               type="submit"
-              disabled={isUploadingIdCard || isSaving}
+              disabled={isBusyUploading || isSaving}
               className="px-4 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 disabled:cursor-not-allowed rounded transition-colors shadow-sm"
             >
-              {isUploadingIdCard
-                ? 'Đang tải ảnh CCCD...'
+              {isBusyUploading
+                ? 'Đang tải ảnh...'
                 : isSaving
                   ? 'Đang lưu...'
                   : partnerToEdit

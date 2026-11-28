@@ -70,6 +70,11 @@ assertEqual(
   'Đường dẫn Storage mặt sau CCCD chuẩn & lowercase ext'
 );
 assertEqual(
+  buildPartnerDocumentPath('550e8400-e29b-41d4-a716-446655440000', 'bank_qr', 'png', 1700000000002),
+  'cccd/550e8400-e29b-41d4-a716-446655440000/bank-qr-1700000000002.png',
+  'Đường dẫn Storage mã QR Ngân hàng chuẩn'
+);
+assertEqual(
   buildPartnerDocumentPath('../hack/id', 'other', 'jpg..', 123),
   'cccd/hackid/front-123.jpg',
   'Sanitize đường dẫn chống path traversal'
@@ -123,10 +128,15 @@ const fallbackMapped = mapPartnerRow(
     code: 'REF-002',
     name: 'CTV Tran'
   },
-  { idCardFront: 'data:image/jpeg;base64,FRONT', idCardBack: 'data:image/jpeg;base64,BACK' }
+  {
+    idCardFront: 'data:image/jpeg;base64,FRONT',
+    idCardBack: 'data:image/jpeg;base64,BACK',
+    bankQrImage: 'data:image/png;base64,QR_BANK'
+  }
 );
 assertEqual(fallbackMapped.idCardFront, 'data:image/jpeg;base64,FRONT', 'Fallback audit_logs hoạt động khi DB chưa có cột CCCD');
 assertEqual(fallbackMapped.idCardBack, 'data:image/jpeg;base64,BACK', 'Fallback audit_logs mặt sau hoạt động');
+assertEqual(fallbackMapped.bankQrImage, 'data:image/png;base64,QR_BANK', 'Fallback audit_logs ảnh QR Ngân hàng hoạt động');
 
 console.log('\n🎉 TOÀN BỘ KIỂM THỬ UPLOAD ẢNH CCCD ĐÃ THÀNH CÔNG 100%!');
 

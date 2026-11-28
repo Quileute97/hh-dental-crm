@@ -35,7 +35,7 @@ export function validateIdCardFile(file) {
  */
 export function buildPartnerDocumentPath(partnerId, side = 'front', ext = 'jpg', timestamp = Date.now()) {
   const safePartnerId = String(partnerId || 'unassigned').replace(/[^a-zA-Z0-9_-]/g, '');
-  const safeSide = side === 'back' ? 'back' : 'front';
+  const safeSide = side === 'back' ? 'back' : side === 'bank_qr' ? 'bank-qr' : 'front';
   const safeExt = String(ext || 'jpg').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'jpg';
   return `cccd/${safePartnerId}/${safeSide}-${timestamp}.${safeExt}`;
 }

@@ -410,7 +410,8 @@ export function calculateMonthlySettlement(monthStr, { partners = [], customers 
       settledAt: settledSnapshot?.settledAt || null,
       bankName: p.bankName,
       bankAccountNo: p.bankAccountNo,
-      bankAccountName: p.bankAccountName
+      bankAccountName: p.bankAccountName,
+      bankQrImage: p.bankQrImage || null
     };
   });
 

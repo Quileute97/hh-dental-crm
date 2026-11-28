@@ -7,6 +7,7 @@ import {
   Link2,
   ShieldCheck,
   CreditCard,
+  QrCode,
   Award,
   Layers,
   ChevronsDownUp,
@@ -535,6 +536,17 @@ function TreeNode({
                     <span>CCCD 1/2</span>
                   </button>
                 ) : null}
+                {isValidImageSource(node.bankQrImage) && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectPartner(node)}
+                    className="inline-flex items-center gap-0.5 text-[10px] bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/20 px-1.5 py-0.5 rounded font-semibold hover:bg-sky-100 cursor-pointer"
+                    title="Đã có ảnh QR Ngân hàng — Bấm xem hồ sơ"
+                  >
+                    <QrCode className="w-2.5 h-2.5" />
+                    <span>QR NH</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

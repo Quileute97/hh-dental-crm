@@ -77,12 +77,41 @@ function setPartnerSettlementCacheEntry(month, partnerId, entryOrNull) {
   }
 }
 
+function getPartnerKycCache() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem('hh_partner_kyc_docs');
+      if (raw) return JSON.parse(raw);
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function setPartnerKycCache(partnerId, docPayload) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage && partnerId) {
+      const current = getPartnerKycCache();
+      current[partnerId] = {
+        ...(current[partnerId] || {}),
+        ...docPayload
+      };
+      window.localStorage.setItem('hh_partner_kyc_docs', JSON.stringify(current));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function mapPartnerRow(p, docFallback = null, managerFallback = null) {
   if (!p) return null;
   const hasNativeFront = Object.prototype.hasOwnProperty.call(p, 'id_card_front');
   const hasNativeBack = Object.prototype.hasOwnProperty.call(p, 'id_card_back');
-  const rawFront = hasNativeFront ? p.id_card_front : (docFallback?.idCardFront ?? null);
-  const rawBack = hasNativeBack ? p.id_card_back : (docFallback?.idCardBack ?? null);
+  const hasNativeBankQr = Object.prototype.hasOwnProperty.call(p, 'bank_qr_image');
+  const rawFront = hasNativeFront ? p.id_card_front : (docFallback?.idCardFront ?? p.idCardFront ?? null);
+  const rawBack = hasNativeBack ? p.id_card_back : (docFallback?.idCardBack ?? p.idCardBack ?? null);
+  const rawBankQr = hasNativeBankQr ? p.bank_qr_image : (docFallback?.bankQrImage ?? p.bankQrImage ?? null);
 
   const hasNativeManager = Object.prototype.hasOwnProperty.call(p, 'is_designated_manager');
   let isDesignated;
@@ -107,9 +136,10 @@ export function mapPartnerRow(p, docFallback = null, managerFallback = null) {
     depth: p.depth,
     status: p.status,
     isDesignatedManager: isDesignated,
-    bankName: p.bank_name,
-    bankAccountNo: p.bank_account_no,
-    bankAccountName: p.bank_account_name,
+    bankName: p.bank_name || docFallback?.bankName || p.bankName,
+    bankAccountNo: p.bank_account_no || docFallback?.bankAccountNo || p.bankAccountNo,
+    bankAccountName: p.bank_account_name || docFallback?.bankAccountName || p.bankAccountName,
+    bankQrImage: rawBankQr || null,
     idCardFront: rawFront || null,
     idCardBack: rawBack || null,
     joinedAt: p.joined_at,
@@ -151,12 +181,22 @@ export async function fetchAllData() {
       };
     }
 
-    // Fallback đọc ảnh CCCD từ audit_logs nếu migration 010 chưa được áp dụng lên Supabase
+    // Fallback đọc ảnh CCCD & QR Ngân hàng từ audit_logs / localStorage nếu migration 010/016 chưa được áp dụng lên Supabase
     const kycDocMap = new Map();
+    const localKycCache = getPartnerKycCache();
+    Object.entries(localKycCache).forEach(([pid, doc]) => {
+      if (pid && doc) {
+        kycDocMap.set(pid, doc);
+      }
+    });
+
     const needsKycFallback =
       Array.isArray(partnersData) &&
       partnersData.length > 0 &&
-      !Object.prototype.hasOwnProperty.call(partnersData[0], 'id_card_front');
+      (
+        !Object.prototype.hasOwnProperty.call(partnersData[0], 'id_card_front') ||
+        !Object.prototype.hasOwnProperty.call(partnersData[0], 'bank_qr_image')
+      );
 
     if (needsKycFallback) {
       try {
@@ -167,12 +207,19 @@ export async function fetchAllData() {
           .order('created_at', { ascending: false })
           .limit(500);
         if (!kycErr && Array.isArray(kycLogs)) {
+          const seenFromServer = new Set();
           for (const row of kycLogs) {
             const pid = row?.payload?.partner_id;
-            if (pid && !kycDocMap.has(pid)) {
+            if (pid && !seenFromServer.has(pid)) {
+              seenFromServer.add(pid);
+              const existingLocal = kycDocMap.get(pid) || {};
               kycDocMap.set(pid, {
-                idCardFront: row.payload.id_card_front || null,
-                idCardBack: row.payload.id_card_back || null
+                idCardFront: row.payload.id_card_front !== undefined ? (row.payload.id_card_front || null) : (existingLocal.idCardFront || null),
+                idCardBack: row.payload.id_card_back !== undefined ? (row.payload.id_card_back || null) : (existingLocal.idCardBack || null),
+                bankQrImage: row.payload.bank_qr_image !== undefined ? (row.payload.bank_qr_image || null) : (existingLocal.bankQrImage || null),
+                bankName: row.payload.bank_name ?? existingLocal.bankName,
+                bankAccountNo: row.payload.bank_account_no ?? existingLocal.bankAccountNo,
+                bankAccountName: row.payload.bank_account_name ?? existingLocal.bankAccountName
               });
             }
           }
@@ -738,10 +785,11 @@ export async function apiUploadPartnerIdCard(partnerId, side = 'front', file) {
   }
 
   try {
+    const isQr = side === 'bank_qr';
     const compressed = await compressIdCardImage(file, {
       maxWidth: 1080,
       maxHeight: 1080,
-      quality: 0.74
+      quality: isQr ? 0.85 : 0.74
     });
 
     const targetPartnerId = isUuid(partnerId) ? partnerId : (partnerId || 'draft');
@@ -782,7 +830,7 @@ export async function apiUploadPartnerIdCard(partnerId, side = 'front', file) {
         const smaller = await compressIdCardImage(file, {
           maxWidth: 860,
           maxHeight: 860,
-          quality: 0.58
+          quality: isQr ? 0.72 : 0.58
         });
         if (smaller?.dataUrl) {
           fallbackUrl = smaller.dataUrl;
@@ -801,7 +849,7 @@ export async function apiUploadPartnerIdCard(partnerId, side = 'front', file) {
   } catch (err) {
     return {
       ok: false,
-      error: err?.message || 'Không thể xử lý ảnh CCCD. Vui lòng thử ảnh JPG hoặc PNG.'
+      error: err?.message || 'Không thể xử lý hình ảnh. Vui lòng thử ảnh JPG hoặc PNG.'
     };
   }
 }
@@ -810,7 +858,6 @@ export async function apiSavePartner(partner) {
   try {
     const isEdit = isUuid(partner.id);
     const parentIdValid = isUuid(partner.parentId) ? partner.parentId : null;
-    const hasCardFields = partner.idCardFront !== undefined || partner.idCardBack !== undefined;
     const isDesignated = partner.isDesignatedManager !== undefined
       ? Boolean(partner.isDesignatedManager)
       : isDesignatedManager(partner);
@@ -835,7 +882,8 @@ export async function apiSavePartner(partner) {
       bank_account_name: partner.bankAccountName || null,
       is_designated_manager: isDesignated,
       ...(partner.idCardFront !== undefined ? { id_card_front: partner.idCardFront || null } : {}),
-      ...(partner.idCardBack !== undefined ? { id_card_back: partner.idCardBack || null } : {})
+      ...(partner.idCardBack !== undefined ? { id_card_back: partner.idCardBack || null } : {}),
+      ...(partner.bankQrImage !== undefined ? { bank_qr_image: partner.bankQrImage || null } : {})
     };
 
     let { data, error } = await supabase.from('partners').upsert(record).select().single();
@@ -845,6 +893,7 @@ export async function apiSavePartner(partner) {
       const fallbackRecord = { ...record };
       delete fallbackRecord.id_card_front;
       delete fallbackRecord.id_card_back;
+      delete fallbackRecord.bank_qr_image;
       delete fallbackRecord.is_designated_manager;
 
       const retryRes = await supabase.from('partners').upsert(fallbackRecord).select().single();
@@ -872,9 +921,23 @@ export async function apiSavePartner(partner) {
 
         const nextFront = partner.idCardFront || null;
         const nextBack = partner.idCardBack || null;
-        docFallback = { idCardFront: nextFront, idCardBack: nextBack };
+        const nextBankQr = partner.bankQrImage || null;
+        docFallback = {
+          idCardFront: nextFront,
+          idCardBack: nextBack,
+          bankQrImage: nextBankQr
+        };
 
-        let shouldWriteDocLog = Boolean(nextFront || nextBack || partner.hadIdCardDocs);
+        setPartnerKycCache(data.id, {
+          idCardFront: nextFront,
+          idCardBack: nextBack,
+          bankQrImage: nextBankQr,
+          bankName: record.bank_name,
+          bankAccountNo: record.bank_account_no,
+          bankAccountName: record.bank_account_name
+        });
+
+        let shouldWriteDocLog = Boolean(nextFront || nextBack || nextBankQr || partner.hadIdCardDocs);
         if (!shouldWriteDocLog) {
           try {
             const { data: prevDocLogs } = await supabase
@@ -898,7 +961,11 @@ export async function apiSavePartner(partner) {
                 partner_id: data.id,
                 partner_code: data.code,
                 id_card_front: nextFront,
-                id_card_back: nextBack
+                id_card_back: nextBack,
+                bank_qr_image: nextBankQr,
+                bank_name: record.bank_name,
+                bank_account_no: record.bank_account_no,
+                bank_account_name: record.bank_account_name
               }
             });
           } catch {
@@ -913,12 +980,24 @@ export async function apiSavePartner(partner) {
       return { ok: false, error: error.message };
     }
 
+    if (data?.id) {
+      setPartnerKycCache(data.id, {
+        idCardFront: partner.idCardFront || null,
+        idCardBack: partner.idCardBack || null,
+        bankQrImage: partner.bankQrImage || null,
+        bankName: record.bank_name,
+        bankAccountNo: record.bank_account_no,
+        bankAccountName: record.bank_account_name
+      });
+    }
+
     const mapped = mapPartnerRow(data, docFallback, isDesignated);
     return {
       ok: true,
       data: {
         ...mapped,
-        isDesignatedManager: isDesignated
+        isDesignatedManager: isDesignated,
+        bankQrImage: partner.bankQrImage !== undefined ? (partner.bankQrImage || null) : mapped.bankQrImage
       }
     };
   } catch (err) {
@@ -931,24 +1010,35 @@ export async function apiUpdateMyPartnerKyc({
   partnerId,
   idCardFront = null,
   idCardBack = null,
+  bankQrImage = null,
   bankName = null,
   bankAccountNo = null,
   bankAccountName = null,
   currentPartner = null
 }) {
   try {
+    // 1. Thử RPC 6 tham số (migration 016 có p_bank_qr_image)
     const { data: rpcData, error: rpcErr } = await supabase.rpc('update_my_partner_kyc', {
       p_id_card_front: idCardFront || null,
       p_id_card_back: idCardBack || null,
       p_bank_name: bankName ?? null,
       p_bank_account_no: bankAccountNo ?? null,
-      p_bank_account_name: bankAccountName ?? null
+      p_bank_account_name: bankAccountName ?? null,
+      p_bank_qr_image: bankQrImage || null
     });
 
     if (!rpcErr && rpcData) {
       const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
       if (row) {
-        return { ok: true, data: mapPartnerRow(row) };
+        setPartnerKycCache(row.id, {
+          idCardFront: idCardFront || null,
+          idCardBack: idCardBack || null,
+          bankQrImage: bankQrImage || null,
+          bankName,
+          bankAccountNo,
+          bankAccountName
+        });
+        return { ok: true, data: mapPartnerRow(row, { idCardFront, idCardBack, bankQrImage }) };
       }
     }
 
@@ -959,28 +1049,72 @@ export async function apiUpdateMyPartnerKyc({
       };
     }
 
-    // Fallback nếu migration 010 chưa được áp dụng lên Supabase
+    // 2. Fallback nếu migration 010/016 chưa chạy: thử lưu qua apiSavePartner (dành cho Admin)
     if (currentPartner?.id) {
+      const targetId = partnerId || currentPartner.id;
       const saveRes = await apiSavePartner({
         ...currentPartner,
-        id: partnerId || currentPartner.id,
+        id: targetId,
         idCardFront: idCardFront || null,
         idCardBack: idCardBack || null,
+        bankQrImage: bankQrImage || null,
         bankName: bankName ?? currentPartner.bankName,
         bankAccountNo: bankAccountNo ?? currentPartner.bankAccountNo,
         bankAccountName: bankAccountName ?? currentPartner.bankAccountName,
-        hadIdCardDocs: Boolean(currentPartner.idCardFront || currentPartner.idCardBack)
+        hadIdCardDocs: Boolean(currentPartner.idCardFront || currentPartner.idCardBack || currentPartner.bankQrImage)
       });
 
       if (saveRes.ok) {
         return saveRes;
       }
 
+      // 3. Fallback cho chính đối tác (role = 'partner') lưu lên audit_logs + local cache khi chưa chạy migration 016
+      const { data: myPid } = await supabase.rpc('my_partner_id').catch(() => ({ data: null }));
+      if (myPid && myPid === targetId) {
+        const userRes = await supabase.auth.getUser();
+        const uid = userRes?.data?.user?.id || null;
+        const docData = {
+          idCardFront: idCardFront || null,
+          idCardBack: idCardBack || null,
+          bankQrImage: bankQrImage || null,
+          bankName: bankName ?? currentPartner.bankName,
+          bankAccountNo: bankAccountNo ?? currentPartner.bankAccountNo,
+          bankAccountName: bankAccountName ?? currentPartner.bankAccountName
+        };
+
+        setPartnerKycCache(targetId, docData);
+
+        await supabase.from('audit_logs').insert({
+          action: 'PARTNER_KYC_DOCUMENT',
+          entity: 'PARTNER_DOC',
+          payload: {
+            partner_id: targetId,
+            partner_code: currentPartner.code,
+            id_card_front: docData.idCardFront,
+            id_card_back: docData.idCardBack,
+            bank_qr_image: docData.bankQrImage,
+            bank_name: docData.bankName,
+            bank_account_no: docData.bankAccountNo,
+            bank_account_name: docData.bankAccountName
+          },
+          actor: uid
+        });
+
+        return {
+          ok: true,
+          data: {
+            ...currentPartner,
+            ...docData,
+            id: targetId
+          }
+        };
+      }
+
       if (isForbiddenError({ message: saveRes.error })) {
         return {
           ok: false,
           requiresMigration: true,
-          error: 'Cần chạy migration 010_partner_cccd_images.sql trên Supabase để đối tác tự lưu ảnh CCCD và thông tin ngân hàng.'
+          error: 'Cần chạy migration 016_partner_bank_qr_image.sql trên Supabase để đối tác tự lưu hồ sơ.'
         };
       }
       return saveRes;

@@ -1,17 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { X, AlertTriangle, UserCheck, CreditCard } from 'lucide-react';
 import PartnerIdCardUploader from './PartnerIdCardUploader';
+import PartnerBankQrUploader from './PartnerBankQrUploader';
 
 export default function PartnerSelfProfileModal({ isOpen, onClose, partner, onSaveProfile }) {
   const [formData, setFormData] = useState({
     idCardFront: '',
     idCardBack: '',
+    bankQrImage: '',
     bankName: 'Vietcombank',
     bankAccountNo: '',
     bankAccountName: '',
   });
   const [error, setError] = useState('');
   const [isUploadingIdCard, setIsUploadingIdCard] = useState(false);
+  const [isUploadingBankQr, setIsUploadingBankQr] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -19,20 +22,24 @@ export default function PartnerSelfProfileModal({ isOpen, onClose, partner, onSa
     setFormData({
       idCardFront: partner.idCardFront || '',
       idCardBack: partner.idCardBack || '',
+      bankQrImage: partner.bankQrImage || '',
       bankName: partner.bankName || 'Vietcombank',
       bankAccountNo: partner.bankAccountNo || '',
       bankAccountName: partner.bankAccountName || '',
     });
     setError('');
     setIsUploadingIdCard(false);
+    setIsUploadingBankQr(false);
     setIsSaving(false);
   }, [isOpen, partner]);
 
   if (!isOpen || !partner) return null;
 
+  const isBusyUploading = isUploadingIdCard || isUploadingBankQr;
+
   async function handleSubmit(e) {
     e.preventDefault();
-    if (isUploadingIdCard || isSaving) return;
+    if (isBusyUploading || isSaving) return;
     setError('');
     setIsSaving(true);
 
@@ -41,6 +48,7 @@ export default function PartnerSelfProfileModal({ isOpen, onClose, partner, onSa
         partnerId: partner.id,
         idCardFront: formData.idCardFront || null,
         idCardBack: formData.idCardBack || null,
+        bankQrImage: formData.bankQrImage || null,
         bankName: formData.bankName,
         bankAccountNo: formData.bankAccountNo.trim(),
         bankAccountName: formData.bankAccountName.trim().toUpperCase(),
@@ -148,6 +156,13 @@ export default function PartnerSelfProfileModal({ isOpen, onClose, partner, onSa
                     <option value="VPBank">VPBank</option>
                     <option value="BIDV">BIDV</option>
                     <option value="VietinBank">VietinBank</option>
+                    <option value="TPBank">TPBank</option>
+                    <option value="Sacombank">Sacombank</option>
+                    <option value="VIB">VIB</option>
+                    <option value="Agribank">Agribank</option>
+                    <option value="MSB">MSB</option>
+                    <option value="HDBank">HDBank</option>
+                    <option value="OCB">OCB</option>
                   </select>
                 </div>
                 <div>
@@ -171,6 +186,14 @@ export default function PartnerSelfProfileModal({ isOpen, onClose, partner, onSa
                   />
                 </div>
               </div>
+
+              <PartnerBankQrUploader
+                partnerId={partner.id}
+                qrUrl={formData.bankQrImage}
+                onChangeQr={url => setFormData(prev => ({ ...prev, bankQrImage: url || '' }))}
+                onUploadingChange={setIsUploadingBankQr}
+                disabled={isSaving}
+              />
             </div>
           </div>
 
@@ -184,14 +207,14 @@ export default function PartnerSelfProfileModal({ isOpen, onClose, partner, onSa
             </button>
             <button
               type="submit"
-              disabled={isUploadingIdCard || isSaving}
+              disabled={isBusyUploading || isSaving}
               className="px-4 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 disabled:cursor-not-allowed rounded transition-colors shadow-sm"
             >
-              {isUploadingIdCard
-                ? 'Đang tải ảnh CCCD...'
+              {isBusyUploading
+                ? 'Đang tải ảnh...'
                 : isSaving
                 ? 'Đang lưu...'
-                : 'Lưu hồ sơ & Ảnh CCCD'}
+                : 'Lưu hồ sơ & Mã QR'}
             </button>
           </div>
         </form>

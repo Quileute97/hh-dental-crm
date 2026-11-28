@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Plus, Edit2, CheckCircle2, XCircle, Clock, Link2, ShieldCheck, CreditCard } from 'lucide-react';
+import { Search, Plus, Edit2, CheckCircle2, XCircle, Clock, Link2, ShieldCheck, CreditCard, QrCode } from 'lucide-react';
 import { formatVND } from '../../utils/formatters';
 import { useAuth } from '../../context/AuthContext';
 import { can } from '../../config/permissions';
@@ -124,6 +124,17 @@ export default function PartnerList({
                           <span className="inline-flex items-center gap-1 text-[10px] bg-slate-100 text-slate-400 px-1.5 py-0.2 rounded">
                             <span>Chưa CCCD</span>
                           </span>
+                        )}
+                        {isValidImageSource(partnerObj?.bankQrImage || row.bankQrImage) && (
+                          <button
+                            type="button"
+                            onClick={() => can(role, 'managePartners') && partnerObj && onEditPartner(partnerObj)}
+                            className={`inline-flex items-center gap-1 text-[10px] bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.2 rounded font-semibold ${can(role, 'managePartners') ? 'hover:bg-sky-100 cursor-pointer' : 'cursor-default'}`}
+                            title="Đã có mã QR Ngân hàng"
+                          >
+                            <QrCode className="w-2.5 h-2.5" />
+                            <span>QR NH</span>
+                          </button>
                         )}
                       </div>
                     </td>

@@ -63,6 +63,7 @@ import {
   Check,
   UserPlus,
   CreditCard,
+  QrCode,
   ShieldCheck,
   Upload,
   LayoutDashboard,
@@ -902,21 +903,30 @@ export default function App() {
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                         <div className="flex items-center gap-2">
                           {[
-                            { key: 'front', label: 'Mặt trước', src: currentPartner.idCardFront, valid: hasFront },
-                            { key: 'back', label: 'Mặt sau', src: currentPartner.idCardBack, valid: hasBack }
+                            { key: 'front', label: 'Mặt trước', src: currentPartner.idCardFront, valid: hasFront, contain: false },
+                            { key: 'back', label: 'Mặt sau', src: currentPartner.idCardBack, valid: hasBack, contain: false },
+                            { key: 'qr', label: 'QR Ngân hàng', src: currentPartner.bankQrImage, valid: isValidImageSource(currentPartner.bankQrImage), contain: true }
                           ].map(slot => (
                             <button
                               key={slot.key}
                               type="button"
                               onClick={() => setPartnerSelfProfileOpen(true)}
                               className="relative w-20 aspect-[1.6/1] rounded-lg border border-slate-200 bg-slate-50 hover:border-sky-400 overflow-hidden flex flex-col items-center justify-center transition-colors group shrink-0"
-                              title={`Bấm để tải/xem ảnh CCCD ${slot.label.toLowerCase()}`}
+                              title={`Bấm để tải/xem ${slot.label.toLowerCase()}`}
                             >
                               {slot.valid ? (
-                                <img src={slot.src} alt={`CCCD ${slot.label}`} className="w-full h-full object-cover" />
+                                <img
+                                  src={slot.src}
+                                  alt={slot.label}
+                                  className={`w-full h-full ${slot.contain ? 'object-contain bg-white p-0.5' : 'object-cover'}`}
+                                />
                               ) : (
                                 <>
-                                  <Upload className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-600" />
+                                  {slot.key === 'qr' ? (
+                                    <QrCode className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-600" />
+                                  ) : (
+                                    <Upload className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-600" />
+                                  )}
                                   <span className="text-[9px] text-slate-500 mt-0.5 font-medium">{slot.label}</span>
                                 </>
                               )}
