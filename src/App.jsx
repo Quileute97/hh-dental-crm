@@ -386,7 +386,9 @@ export default function App() {
   const displayedCustomers = useMemo(() => {
     if (!isPartner) return data.customers;
     const allowedPartnerIds = new Set(displayedPartners.map(p => p.id));
-    return (data.customers || []).filter(c => allowedPartnerIds.has(c.ownerPartnerId));
+    return (data.customers || []).filter(
+      c => allowedPartnerIds.has(c.ownerPartnerId) && c.status !== 'lead'
+    );
   }, [data.customers, displayedPartners, isPartner]);
 
   const displayedSettlementResult = useMemo(() => {
@@ -944,26 +946,35 @@ export default function App() {
                 isBusinessManager={isBusinessManager}
               />
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2">
-                  <RecentReferrals
-                    settlementResult={displayedSettlementResult}
-                    onNavigateTab={setActiveTab}
-                    onViewCustomerProfile={handleViewCustomerProfile}
-                    customers={displayedCustomers}
-                  />
+              {isPartner ? (
+                <RecentReferrals
+                  settlementResult={displayedSettlementResult}
+                  onNavigateTab={setActiveTab}
+                  onViewCustomerProfile={handleViewCustomerProfile}
+                  customers={displayedCustomers}
+                />
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="lg:col-span-2">
+                    <RecentReferrals
+                      settlementResult={displayedSettlementResult}
+                      onNavigateTab={setActiveTab}
+                      onViewCustomerProfile={handleViewCustomerProfile}
+                      customers={displayedCustomers}
+                    />
+                  </div>
+                  <div className="lg:col-span-1">
+                    <BookedAppointments
+                      customers={displayedCustomers}
+                      partners={data.partners || []}
+                      onViewCustomerProfile={handleViewCustomerProfile}
+                      onAcceptLead={can(role, 'manageCustomers') ? handleAcceptLead : undefined}
+                      onUpdateStatus={can(role, 'manageCustomers') ? handleUpdateCustomerStatus : undefined}
+                      onNavigateTab={setActiveTab}
+                    />
+                  </div>
                 </div>
-                <div className="lg:col-span-1">
-                  <BookedAppointments
-                    customers={displayedCustomers}
-                    partners={data.partners || []}
-                    onViewCustomerProfile={handleViewCustomerProfile}
-                    onAcceptLead={handleAcceptLead}
-                    onUpdateStatus={handleUpdateCustomerStatus}
-                    onNavigateTab={setActiveTab}
-                  />
-                </div>
-              </div>
+              )}
             </div>
           )}
 

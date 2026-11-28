@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CalendarClock, ArrowRight, UserCheck, Phone, Clock } from 'lucide-react';
 import { formatDate } from '../../utils/formatters';
+import { useAuth } from '../../context/AuthContext';
 
 export default function BookedAppointments({
   customers = [],
@@ -10,7 +11,12 @@ export default function BookedAppointments({
   onUpdateStatus,
   onNavigateTab
 }) {
+  const { role, isPartner } = useAuth();
   const [updatingId, setUpdatingId] = useState(null);
+
+  if (isPartner || role === 'partner') {
+    return null;
+  }
 
   // Lọc danh sách khách hàng đặt hẹn (status = 'lead')
   // Sắp xếp theo ngày tạo mới nhất lên đầu
