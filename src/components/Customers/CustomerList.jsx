@@ -6,13 +6,13 @@ import { parseVisitStepAndStatus } from '../../utils/treatmentSteps';
 import { useAuth } from '../../context/AuthContext';
 import { can } from '../../config/permissions';
 
-export default function CustomerList({ 
-  customers, 
-  visits, 
-  partners, 
-  onNewCustomer, 
+export default function CustomerList({
+  customers,
+  visits,
+  partners,
+  onNewCustomer,
   onOpenAddVisit,
-  onViewCustomerProfile 
+  onViewCustomerProfile
 }) {
   const { role } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
@@ -32,7 +32,7 @@ export default function CustomerList({
   });
 
   const filteredCustomers = customers.filter(c => {
-    const matchesSearch = 
+    const matchesSearch =
       c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (c.phone && c.phone.includes(searchTerm)) ||
       (c.code && c.code.toLowerCase().includes(searchTerm.toLowerCase())) ||
@@ -125,7 +125,7 @@ export default function CustomerList({
                     <tr className="hover:bg-slate-50 transition-colors">
                       {/* Cột 1: Mã KH / Tên */}
                       <td className="py-3 px-3 sm:px-4 whitespace-nowrap">
-                        <div 
+                        <div
                           onClick={() => onViewCustomerProfile && onViewCustomerProfile(cust)}
                           className="font-bold text-slate-900 hover:text-sky-600 cursor-pointer transition-colors"
                           title="Bấm để xem toàn bộ hồ sơ khách hàng"
@@ -133,7 +133,7 @@ export default function CustomerList({
                           {cust.name}
                         </div>
                         <div className="text-[11px] text-slate-500 font-mono mt-0.5 flex items-center gap-1.5">
-                          <span 
+                          <span
                             onClick={() => onViewCustomerProfile && onViewCustomerProfile(cust)}
                             className="hover:underline cursor-pointer"
                           >
@@ -146,22 +146,21 @@ export default function CustomerList({
 
                       {/* Cột 2: Chuỗi khách */}
                       <td className="py-3 px-3 sm:px-4 text-center whitespace-nowrap">
-                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
-                          cust.depth === 1 
-                            ? 'bg-sky-100 text-sky-800 border border-sky-200' 
+                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${cust.depth === 1
+                            ? 'bg-sky-100 text-sky-800 border border-sky-200'
                             : cust.depth === 2
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                            : cust.depth === 3
-                            ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                            : 'bg-purple-100 text-purple-800 border border-purple-200'
-                        }`}>
-                          {cust.depth === 1 
-                            ? `F1 (Trực tiếp: ${COMMISSION_POLICY.depth1}%)` 
-                            : cust.depth === 2 
-                            ? `F2 (Gián tiếp: ${COMMISSION_POLICY.depth2}%)` 
-                            : cust.depth === 3
-                            ? `F3 (Gián tiếp: ${COMMISSION_POLICY.depth3}%)`
-                            : `F${cust.depth} (Mở rộng: ${COMMISSION_POLICY.depth4Plus}%)`}
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : cust.depth === 3
+                                ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                : 'bg-purple-100 text-purple-800 border border-purple-200'
+                          }`}>
+                          {cust.depth === 1
+                            ? `F1 (Trực tiếp: ${COMMISSION_POLICY.depth1}%)`
+                            : cust.depth === 2
+                              ? `F2 (Gián tiếp: ${COMMISSION_POLICY.depth2}%)`
+                              : cust.depth === 3
+                                ? `F3 (Gián tiếp: ${COMMISSION_POLICY.depth3}%)`
+                                : `F${cust.depth} (Mở rộng: ${COMMISSION_POLICY.depth4Plus}%)`}
                         </span>
                       </td>
 
@@ -190,10 +189,10 @@ export default function CustomerList({
                         </div>
                         {(() => {
                           const latestVisit = custVisits[custVisits.length - 1];
-                          const parsed = latestVisit 
+                          const parsed = latestVisit
                             ? (latestVisit.step ? { step: latestVisit.step, status: latestVisit.paymentStatus || 'paid' } : parseVisitStepAndStatus(latestVisit.note))
                             : (cust.currentStep ? { step: cust.currentStep, status: 'paid' } : null);
-                          
+
                           if (!parsed || !parsed.step) return null;
                           const isPaid = parsed.status === 'paid';
                           const isPartial = parsed.status === 'partial';
@@ -203,13 +202,12 @@ export default function CustomerList({
                               <span className="font-semibold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 truncate">
                                 Step: {parsed.step}
                               </span>
-                              <span className={`text-[9px] px-1 py-0.5 rounded font-bold ${
-                                isPaid 
-                                  ? 'text-emerald-700 bg-emerald-100/60' 
-                                  : isPartial 
-                                  ? 'text-amber-700 bg-amber-100/60' 
-                                  : 'text-slate-600 bg-slate-100'
-                              }`}>
+                              <span className={`text-[9px] px-1 py-0.5 rounded font-bold ${isPaid
+                                  ? 'text-emerald-700 bg-emerald-100/60'
+                                  : isPartial
+                                    ? 'text-amber-700 bg-amber-100/60'
+                                    : 'text-slate-600 bg-slate-100'
+                                }`}>
                                 {isPaid ? 'Đã thu' : isPartial ? 'Thu 1 phần' : 'Chưa thu'}
                               </span>
                             </div>
@@ -289,8 +287,8 @@ export default function CustomerList({
                             </div>
                             <div className="divide-y divide-slate-100">
                               {custVisits.map((v, i) => {
-                                const details = v.step 
-                                  ? { step: v.step, status: v.paymentStatus || 'paid' } 
+                                const details = v.step
+                                  ? { step: v.step, status: v.paymentStatus || 'paid' }
                                   : parseVisitStepAndStatus(v.note);
                                 const isPaid = details.status === 'paid';
                                 const isPartial = details.status === 'partial';
@@ -304,13 +302,12 @@ export default function CustomerList({
                                       <div>
                                         <div className="flex items-center gap-1.5">
                                           <span className="font-bold text-slate-900">{details.step || 'Đợt điều trị'}</span>
-                                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-semibold inline-flex items-center gap-0.5 ${
-                                            isPaid 
-                                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                                              : isPartial 
-                                              ? 'bg-amber-50 text-amber-700 border border-amber-200' 
-                                              : 'bg-slate-100 text-slate-600 border border-slate-200'
-                                          }`}>
+                                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-semibold inline-flex items-center gap-0.5 ${isPaid
+                                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                              : isPartial
+                                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                                : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                            }`}>
                                             {isPaid && <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />}
                                             <span>{isPaid ? 'Đã thanh toán' : isPartial ? 'Thanh toán 1 phần' : 'Chưa thanh toán'}</span>
                                           </span>

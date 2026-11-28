@@ -17,7 +17,8 @@ import { can } from '../../config/permissions';
 export default function StatCards({
   settlementResult = {},
   customers = [],
-  visits = []
+  visits = [],
+  isBusinessManager = false
 }) {
   const { role, isPartner, isFrontdesk } = useAuth();
   const {
@@ -30,6 +31,8 @@ export default function StatCards({
     month = '',
     summary = {}
   } = settlementResult || {};
+
+  const showManagerBonus = isBusinessManager || role === 'admin' || role === 'accountant' || (totalBranchFee > 0);
 
   // Tính toán các chỉ số vận hành lâm sàng & công nợ
   const { todayCustomers, todayVisits, debtAmount, leadCustomersCount } = useMemo(() => {
@@ -182,21 +185,38 @@ export default function StatCards({
           </div>
         </div>
 
-        {/* Chỉ số 3: Thưởng quản lý 2% */}
-        <div className="bg-white border border-slate-200 rounded-lg p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider">Thưởng QL 2%</span>
-            <div className="w-8 h-8 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <GitFork className="w-4 h-4" />
+        {/* Chỉ số 3: Thưởng quản lý 2% (chỉ hiện với Quản lý kinh doanh / Admin) hoặc Sổ khách hàng (với Partner thường) */}
+        {showManagerBonus ? (
+          <div className="bg-white border border-slate-200 rounded-lg p-3.5 sm:p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider">Thưởng QL 2%</span>
+              <div className="w-8 h-8 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <GitFork className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-2.5 sm:mt-3">
+              <div className="text-xl sm:text-2xl font-bold text-amber-700 truncate">{formatVND(totalBranchFee)}</div>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 mt-1">
+                Thưởng quản lý kinh doanh 2%
+              </p>
             </div>
           </div>
-          <div className="mt-2.5 sm:mt-3">
-            <div className="text-xl sm:text-2xl font-bold text-amber-700 truncate">{formatVND(totalBranchFee)}</div>
-            <p className="text-[10px] sm:text-[11px] text-slate-500 mt-1">
-              Thưởng quản lý kinh doanh 2%
-            </p>
+        ) : (
+          <div className="bg-white border border-slate-200 rounded-lg p-3.5 sm:p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider">Sổ khách hàng</span>
+              <div className="w-8 h-8 rounded-md bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-2.5 sm:mt-3">
+              <div className="text-xl sm:text-2xl font-bold text-sky-700 truncate">{(customers || []).length}</div>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 mt-1">
+                Khách hàng trong mạng lưới
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Chỉ số 4: Công nợ (Pending + Partial) */}
         <div className="bg-white border border-slate-200 rounded-lg p-3.5 sm:p-4 shadow-xs">

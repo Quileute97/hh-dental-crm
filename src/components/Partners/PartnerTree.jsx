@@ -19,10 +19,12 @@ export default function PartnerTree({
   settlementResult,
   onAddPartner,
   onSelectPartner,
-  onCopyReferralLink
+  onCopyReferralLink,
+  isBusinessManager = false
 }) {
   const { role } = useAuth();
   const treeRoots = buildPartnerTree(partners);
+  const canViewManagement = isBusinessManager || role === 'admin' || role === 'accountant';
 
   return (
     <div className="space-y-4">
@@ -33,9 +35,14 @@ export default function PartnerTree({
             <Network className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="font-bold text-sky-900 text-sm">Mạng Lưới Đối Tác &amp; Quản Lý Kinh Doanh</h3>
+            <h3 className="font-bold text-sky-900 text-sm">
+              {canViewManagement ? 'Mạng Lưới Đối Tác & Quản Lý Kinh Doanh' : 'Mạng Lưới Đối Tác Kinh Doanh'}
+            </h3>
             <p className="text-sky-700 mt-0.5">
-              Hoa hồng đối tác: <strong>F1 (8%) &bull; F2 (6%) &bull; F3 (4%) &bull; F4 - Fn (3%)</strong> | Quản lý kinh doanh: <strong>+2%</strong> doanh thu đối tác bảo trợ.
+              Hoa hồng đối tác: <strong>F1 (8%) &bull; F2 (6%) &bull; F3 (4%) &bull; F4 - Fn (3%)</strong>
+              {canViewManagement && (
+                <> | Quản lý kinh doanh: <strong>+2%</strong> doanh thu đối tác bảo trợ.</>
+              )}
             </p>
           </div>
         </div>
@@ -68,6 +75,7 @@ export default function PartnerTree({
                 onAddSubPartner={(parentId) => onAddPartner(parentId)}
                 onCopyReferralLink={onCopyReferralLink}
                 canManagePartners={can(role, 'managePartners')}
+                canViewManagement={canViewManagement}
               />
             ))}
           </div>
@@ -77,7 +85,7 @@ export default function PartnerTree({
   );
 }
 
-function TreeNode({ node, settlementResult, onSelectPartner, onAddSubPartner, onCopyReferralLink, canManagePartners }) {
+function TreeNode({ node, settlementResult, onSelectPartner, onAddSubPartner, onCopyReferralLink, canManagePartners, canViewManagement = false }) {
   const [isExpanded, setIsExpanded] = useState(true);
 
   const row = settlementResult?.partnerRows?.find(r => r.partnerId === node.id) || {
@@ -172,7 +180,7 @@ function TreeNode({ node, settlementResult, onSelectPartner, onAddSubPartner, on
         <div className="mt-2 flex items-center justify-between text-[11px] px-1">
           <div className="text-slate-600">
             <span>Hoa hồng CTV: <strong>{formatVND(row.commission)}</strong></span>
-            {row.branchFee > 0 && (
+            {row.branchFee > 0 && canViewManagement && (
               <span className="text-amber-700 ml-1.5">+ Thưởng QL 2%: <strong>{formatVND(row.branchFee)}</strong></span>
             )}
           </div>
@@ -226,6 +234,7 @@ function TreeNode({ node, settlementResult, onSelectPartner, onAddSubPartner, on
               onAddSubPartner={onAddSubPartner}
               onCopyReferralLink={onCopyReferralLink}
               canManagePartners={canManagePartners}
+              canViewManagement={canViewManagement}
             />
           ))}
         </div>

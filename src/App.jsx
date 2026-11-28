@@ -361,6 +361,26 @@ export default function App() {
     return [currentPartner];
   }, [data.partners, isPartner, currentPartner]);
 
+  // Kiểm tra xem người dùng hiện tại có phải là Quản lý kinh doanh (hoặc Ban quản trị) hay không
+  // - Admin, Kế toán: là cấp quản trị hệ thống
+  // - Đối tác (partner): CHỈ khi được chỉ định làm Quản lý kinh doanh (Nguyễn Minh Đạt, Thân Thái Đức hoặc có cờ isDesignatedManager)
+  const isBusinessManager = useMemo(() => {
+    if (role === 'admin' || role === 'accountant') return true;
+    if (role === 'partner') {
+      if (!currentPartner) {
+        const norm = (user?.user_metadata?.full_name || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toLowerCase();
+        return norm === 'nguyen minh dat' || norm === 'than thai duc';
+      }
+      return isDesignatedManager(currentPartner);
+    }
+    return false;
+  }, [role, currentPartner, user]);
+
   const displayedCustomers = useMemo(() => {
     if (!isPartner) return data.customers;
     const allowedPartnerIds = new Set(displayedPartners.map(p => p.id));
@@ -676,6 +696,7 @@ export default function App() {
         onOpenLogin={() => setLoginModalOpen(true)}
         mobileMenuOpen={mobileMenuOpen}
         onCloseMobileMenu={() => setMobileMenuOpen(false)}
+        isBusinessManager={isBusinessManager}
       />
 
       {/* Main Content Area */}
@@ -865,11 +886,12 @@ export default function App() {
                 );
               })()}
 
-              {/* 4 Chỉ số: Doanh thu kỳ · Hoa hồng CTV · Phần nền tảng · Thưởng quản lý 2% */}
+              {/* 4 Chỉ số: Doanh thu kỳ · Hoa hồng CTV · Phần nền tảng · Thưởng quản lý 2% (hoặc Sổ khách với Partner thường) */}
               <StatCards
                 settlementResult={displayedSettlementResult}
                 customers={displayedCustomers}
                 visits={data.visits}
+                isBusinessManager={isBusinessManager}
               />
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -941,6 +963,7 @@ export default function App() {
                       onAddPartner={handleOpenNewPartner}
                       onSelectPartner={handleEditPartner}
                       onCopyReferralLink={handleCopyPartnerReferralLink}
+                      isBusinessManager={isBusinessManager}
                     />
                   ) : (
                     <PartnerList
@@ -950,6 +973,7 @@ export default function App() {
                       onEditPartner={handleEditPartner}
                       onToggleStatus={handleTogglePartnerStatus}
                       onCopyReferralLink={handleCopyPartnerReferralLink}
+                      isBusinessManager={isBusinessManager}
                     />
                   )}
                 </div>
@@ -1057,9 +1081,8 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('dashboard')}
-            className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors ${
-              activeTab === 'dashboard' ? 'text-sky-600 font-bold' : 'hover:text-slate-900'
-            }`}
+            className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors ${activeTab === 'dashboard' ? 'text-sky-600 font-bold' : 'hover:text-slate-900'
+              }`}
           >
             <LayoutDashboard className="w-4 h-4 shrink-0" />
             <span>Tổng quan</span>
@@ -1069,9 +1092,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('customers')}
-              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors ${
-                activeTab === 'customers' ? 'text-sky-600 font-bold' : 'hover:text-slate-900'
-              }`}
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors ${activeTab === 'customers' ? 'text-sky-600 font-bold' : 'hover:text-slate-900'
+                }`}
             >
               <Users className="w-4 h-4 shrink-0" />
               <span>Chuỗi khách</span>
@@ -1082,9 +1104,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('partners')}
-              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors ${
-                activeTab === 'partners' ? 'text-sky-600 font-bold' : 'hover:text-slate-900'
-              }`}
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors ${activeTab === 'partners' ? 'text-sky-600 font-bold' : 'hover:text-slate-900'
+                }`}
             >
               <Network className="w-4 h-4 shrink-0" />
               <span>Cây đối tác</span>
@@ -1093,9 +1114,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('commissions')}
-              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors ${
-                activeTab === 'commissions' ? 'text-sky-600 font-bold' : 'hover:text-slate-900'
-              }`}
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors ${activeTab === 'commissions' ? 'text-sky-600 font-bold' : 'hover:text-slate-900'
+                }`}
             >
               <Coins className="w-4 h-4 shrink-0" />
               <span>Quyết toán</span>

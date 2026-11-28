@@ -26,9 +26,22 @@ export default function Sidebar({
   onOpenAuditLogs,
   onOpenLogin,
   mobileMenuOpen = false,
-  onCloseMobileMenu = () => { }
+  onCloseMobileMenu = () => { },
+  isBusinessManager = false
 }) {
   const { user, profile, role, logout } = useAuth();
+
+  // Xác định xem tài khoản có quyền xem phần Quản lý kinh doanh (Thưởng bảo trợ 2%) không:
+  // - Admin & Kế toán trưởng: luôn được xem
+  // - Đối tác (partner): CHỈ xem khi là Quản lý kinh doanh (isBusinessManager = true, hoặc tên là Nguyễn Minh Đạt/Thân Thái Đức)
+  const normProfileName = (profile?.full_name || user?.user_metadata?.full_name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  const isDesignatedByName = normProfileName === 'nguyen minh dat' || normProfileName === 'than thai duc';
+  const canViewManagementPolicy = isBusinessManager || isDesignatedByName || role === 'admin' || role === 'accountant';
 
   // Đóng sidebar khi nhấn phím Escape trên mobile
   useEffect(() => {
@@ -234,17 +247,19 @@ export default function Sidebar({
             </div>
           </div>
 
-          {/* 2. Quản lý kinh doanh */}
-          <div className="mt-2.5 pt-2 border-t border-slate-200 text-[11px] text-slate-600">
-            <div className="font-bold text-amber-800 text-[11px] mb-1">2. Quản lý kinh doanh:</div>
-            <div className="flex justify-between pl-1">
-              <span>Thưởng bảo trợ:</span>
-              <span className="font-bold text-amber-700">+{COMMISSION_POLICY.branchFee}% DT</span>
+          {/* 2. Quản lý kinh doanh: CHỈ HIỂN THỊ VỚI QUẢN LÝ KINH DOANH & ADMIN */}
+          {canViewManagementPolicy && (
+            <div className="mt-2.5 pt-2 border-t border-slate-200 text-[11px] text-slate-600">
+              <div className="font-bold text-amber-800 text-[11px] mb-1">2. Quản lý kinh doanh:</div>
+              <div className="flex justify-between pl-1">
+                <span>Thưởng bảo trợ:</span>
+                <span className="font-bold text-amber-700">+{COMMISSION_POLICY.branchFee}% DT</span>
+              </div>
+              <p className="text-[10px] text-slate-500 pl-1 mt-0.5 leading-tight">
+                Thêm 2% doanh thu Đối tác do mình bảo trợ ra
+              </p>
             </div>
-            <p className="text-[10px] text-slate-500 pl-1 mt-0.5 leading-tight">
-              Thêm 2% doanh thu Đối tác do mình bảo trợ ra
-            </p>
-          </div>
+          )}
         </div>
 
         {/* User profile & Switcher / Logout */}

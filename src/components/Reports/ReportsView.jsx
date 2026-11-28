@@ -3,12 +3,12 @@ import { FileSpreadsheet, Download, Filter, Calendar, Users, CheckCircle2, Shiel
 import { exportSettlementToCSV, exportCustomersToCSV, exportVisitsToCSV } from '../../services/exportService';
 import { formatVND } from '../../utils/formatters';
 
-export default function ReportsView({ 
-  month, 
-  customers, 
-  visits, 
-  partners, 
-  settlementResult 
+export default function ReportsView({
+  month,
+  customers,
+  visits,
+  partners,
+  settlementResult
 }) {
   const {
     periodRevenue = 0,

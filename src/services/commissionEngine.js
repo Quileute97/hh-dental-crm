@@ -40,7 +40,7 @@ export function isDesignatedManager(p) {
   if (p.hasManagementBonus !== undefined) return Boolean(p.hasManagementBonus);
 
   // 2. Kiểm tra theo tên hoặc mã đối tác: Nguyễn Minh Đạt & Thân Thái Đức
-  const normName = (p.name || '')
+  const normName = (p.name || p.full_name || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, ' ')

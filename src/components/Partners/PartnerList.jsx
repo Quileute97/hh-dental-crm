@@ -11,10 +11,12 @@ export default function PartnerList({
   onAddPartner,
   onEditPartner,
   onToggleStatus,
-  onCopyReferralLink
+  onCopyReferralLink,
+  isBusinessManager = false
 }) {
   const { role } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
+  const canViewManagement = isBusinessManager || role === 'admin' || role === 'accountant';
 
   const partnerRows = settlementResult?.partnerRows || [];
 
@@ -64,7 +66,9 @@ export default function PartnerList({
               <th className="py-2.5 px-3 sm:px-4 text-right">Sổ khách</th>
               <th className="py-2.5 px-3 sm:px-4 text-right">Doanh thu nhánh</th>
               <th className="py-2.5 px-3 sm:px-4 text-right">Hoa hồng CTV</th>
-              <th className="py-2.5 px-3 sm:px-4 text-right" title="Thưởng quản lý kinh doanh: 2% doanh thu Đối tác do mình bảo trợ ra">Thưởng QL 2%</th>
+              {canViewManagement && (
+                <th className="py-2.5 px-3 sm:px-4 text-right" title="Thưởng quản lý kinh doanh: 2% doanh thu Đối tác do mình bảo trợ ra">Thưởng QL 2%</th>
+              )}
               <th className="py-2.5 px-3 sm:px-4 text-right font-bold text-slate-900">Tổng phải trả</th>
               <th className="py-2.5 px-3 sm:px-4 text-center">Đã chốt</th>
               <th className="py-2.5 px-3 sm:px-4 text-right">Thao tác</th>
@@ -73,7 +77,7 @@ export default function PartnerList({
           <tbody className="divide-y divide-slate-100">
             {filteredRows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-slate-400">
+                <td colSpan={canViewManagement ? 9 : 8} className="py-8 text-center text-slate-400">
                   Không tìm thấy đối tác nào phù hợp.
                 </td>
               </tr>
@@ -143,10 +147,12 @@ export default function PartnerList({
                       {formatVND(row.commission)}
                     </td>
 
-                    {/* Cột 6: Thưởng QL 2% */}
-                    <td className="py-3 px-3 sm:px-4 text-right font-medium text-amber-700">
-                      {formatVND(row.branchFee)}
-                    </td>
+                    {/* Cột 6: Thưởng QL 2% (chỉ hiện với Quản lý kinh doanh / Admin) */}
+                    {canViewManagement && (
+                      <td className="py-3 px-3 sm:px-4 text-right font-medium text-amber-700">
+                        {formatVND(row.branchFee)}
+                      </td>
+                    )}
 
                     {/* Cột 7: Tổng phải trả */}
                     <td className="py-3 px-3 sm:px-4 text-right font-bold text-slate-900 text-sm">
