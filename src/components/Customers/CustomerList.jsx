@@ -38,7 +38,12 @@ export default function CustomerList({
       (c.code && c.code.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (c.treatment && c.treatment.toLowerCase().includes(searchTerm.toLowerCase()));
 
-    const matchesDepth = depthFilter === 'ALL' || String(c.depth) === depthFilter;
+    let matchesDepth = true;
+    const cDepth = Number(c.depth) || 1;
+    if (depthFilter === '1') matchesDepth = cDepth === 1;
+    else if (depthFilter === '2') matchesDepth = cDepth === 2;
+    else if (depthFilter === '3') matchesDepth = cDepth === 3;
+    else if (depthFilter === '4+') matchesDepth = cDepth >= 4;
 
     return matchesSearch && matchesDepth;
   });
@@ -65,9 +70,10 @@ export default function CustomerList({
             className="w-full sm:w-auto text-base sm:text-xs border border-slate-300 rounded-md py-1.5 px-2.5 bg-white focus:outline-none focus:ring-1 focus:ring-sky-500"
           >
             <option value="ALL">Tất cả chuỗi khách</option>
-            <option value="1">1. KH trực tiếp ({COMMISSION_POLICY.depth1}%)</option>
-            <option value="2">2. KH gián tiếp 1 ({COMMISSION_POLICY.depth2}%)</option>
-            <option value="3">3. KH gián tiếp 2 và mở rộng ({COMMISSION_POLICY.depth3Plus}%)</option>
+            <option value="1">F1: KH trực tiếp ({COMMISSION_POLICY.depth1}%)</option>
+            <option value="2">F2: KH gián tiếp 1 ({COMMISSION_POLICY.depth2}%)</option>
+            <option value="3">F3: KH gián tiếp 2 ({COMMISSION_POLICY.depth3}%)</option>
+            <option value="4+">F4 - Fn: KH mở rộng ({COMMISSION_POLICY.depth4Plus}%)</option>
           </select>
         </div>
 
@@ -145,9 +151,17 @@ export default function CustomerList({
                             ? 'bg-sky-100 text-sky-800 border border-sky-200' 
                             : cust.depth === 2
                             ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                            : cust.depth === 3
+                            ? 'bg-amber-100 text-amber-800 border border-amber-200'
                             : 'bg-purple-100 text-purple-800 border border-purple-200'
                         }`}>
-                          {cust.depth === 1 ? '1. KH trực tiếp' : cust.depth === 2 ? '2. KH gián tiếp 1' : `3. KH gián tiếp ${cust.depth - 1}`}
+                          {cust.depth === 1 
+                            ? `F1 (Trực tiếp: ${COMMISSION_POLICY.depth1}%)` 
+                            : cust.depth === 2 
+                            ? `F2 (Gián tiếp: ${COMMISSION_POLICY.depth2}%)` 
+                            : cust.depth === 3
+                            ? `F3 (Gián tiếp: ${COMMISSION_POLICY.depth3}%)`
+                            : `F${cust.depth} (Mở rộng: ${COMMISSION_POLICY.depth4Plus}%)`}
                         </span>
                       </td>
 

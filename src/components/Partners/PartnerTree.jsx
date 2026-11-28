@@ -33,9 +33,9 @@ export default function PartnerTree({
             <Network className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="font-bold text-sky-900 text-sm">Cây Phả Hệ Đối Tác Không Giới Hạn Tầng (Plan V5)</h3>
+            <h3 className="font-bold text-sky-900 text-sm">Mạng Lưới Đối Tác &amp; Quản Lý Kinh Doanh</h3>
             <p className="text-sky-700 mt-0.5">
-              Hệ thống mạng lưới đối tác đa cấp trực tiếp — Tự động phân nhánh theo cây con.
+              Hoa hồng đối tác: <strong>F1 (8%) &bull; F2 (6%) &bull; F3 (4%) &bull; F4 - Fn (3%)</strong> | Quản lý kinh doanh: <strong>+2%</strong> doanh thu đối tác bảo trợ.
             </p>
           </div>
         </div>
@@ -173,7 +173,7 @@ function TreeNode({ node, settlementResult, onSelectPartner, onAddSubPartner, on
           <div className="text-slate-600">
             <span>Hoa hồng CTV: <strong>{formatVND(row.commission)}</strong></span>
             {row.branchFee > 0 && (
-              <span className="text-amber-700 ml-1.5">+ Phí 1%: <strong>{formatVND(row.branchFee)}</strong></span>
+              <span className="text-amber-700 ml-1.5">+ Thưởng QL 2%: <strong>{formatVND(row.branchFee)}</strong></span>
             )}
           </div>
           <div className="font-bold text-slate-900 text-xs">

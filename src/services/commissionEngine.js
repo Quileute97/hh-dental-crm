@@ -16,11 +16,11 @@
  *    - Độ sâu đối tác (partner.depth): Gốc = 0, con = depth(cha) + 1. Không giới hạn số tầng.
  *    - Sổ khách (ownRevenue): Tổng doanh thu các visit của khách do đối tác sở hữu trong kỳ.
  *    - Doanh thu nhánh (branchRevenue): ownRevenue + tổng branchRevenue của toàn bộ cây con.
- *    - Thưởng doanh số cấp quản lí 4% (branchFee): 4% × tổng branchRevenue của các CON TRỰC TIẾP.
- *      (Cấp trên nhận 4% từ cây của con trực tiếp, 1 đồng ở tầng sâu tạo ra nhiều khoản 4%).
+ *    - Thưởng doanh số cấp quản lí 2% (branchFee): 2% × tổng branchRevenue của các CON TRỰC TIẾP do mình bảo trợ ra.
+ *      (Cấp trên nhận 2% từ cây của con trực tiếp, chỉ áp dụng cho CTV/Quản lý được chỉ định).
  * 
  * 3. TỔNG CHI TRẢ ĐỐI TÁC TRONG KỲ:
- *    - total = commission (CTV) + branchFee (4% thưởng quản lý).
+ *    - total = commission (CTV) + branchFee (2% thưởng quản lý).
  *    - Mọi số tiền làm tròn Math.round, đơn vị VNĐ nguyên.
  */
 
@@ -62,28 +62,38 @@ export function isDesignatedManager(p) {
     return true;
   }
 
-  // Mọi CTV khác mặc định không hưởng thưởng quản lý 4%
+  // Mọi CTV khác mặc định không hưởng thưởng quản lý 2%
   return false;
 }
 
 /**
- * Hằng số chính sách hoa hồng & thưởng quản lý duy nhất của hệ thống
+ * Hằng số chính sách hoa hồng & thưởng quản lý duy nhất của hệ thống (Chính sách 2026):
+ * 1. Đối tác kinh doanh (Hoa hồng chuỗi khách):
+ *    - F1 (KH trực tiếp): 8%
+ *    - F2 (KH gián tiếp 1): 6%
+ *    - F3 (KH gián tiếp 2): 4%
+ *    - F4 - Fn (KH mở rộng): 3%
+ * 2. Quản lý kinh doanh:
+ *    - Thưởng thêm 2% doanh thu của Đối tác do mình bảo trợ ra (áp dụng CTV được chỉ định)
  */
 export const COMMISSION_POLICY = {
-  depth1: 20,
-  depth2: 10,
-  depth3Plus: 5,
-  depth2Plus: 10, // Tầng 2+ Hạ tầng
+  depth1: 8,       // F1: 8%
+  depth2: 6,       // F2: 6%
+  depth3: 4,       // F3: 4%
+  depth4Plus: 3,   // F4 - Fn: 3%
+  depth3Plus: 4,   // (fallback tương thích cho code cũ tham chiếu depth3Plus)
+  depth2Plus: 6,   // (fallback tương thích)
   platform: 0,
-  branchFee: 4
+  branchFee: 2     // Quản lý kinh doanh: 2%
 };
 
 /**
  * Tỷ lệ hoa hồng CTV và phần Nền tảng theo độ sâu của khách hàng:
- * - Tầng 1 (Trực tiếp): 20%
- * - Tầng 2+ (Hạ tầng):  10%
- * - Tầng 3 đến tầng n:  5%
- * @param {number} depth - Độ sâu của khách (1, 2, 3...)
+ * - F1 (Trực tiếp): 8%
+ * - F2 (Gián tiếp 1): 6%
+ * - F3 (Gián tiếp 2): 4%
+ * - F4 - Fn (Mở rộng): 3%
+ * @param {number} depth - Độ sâu của khách (1, 2, 3, 4...)
  * @returns {{ ctvRate: number, platformRate: number }} Tỷ lệ %
  */
 export function getCommissionRatesByCustomerDepth(depth) {
@@ -94,8 +104,11 @@ export function getCommissionRatesByCustomerDepth(depth) {
   if (d === 2) {
     return { ctvRate: COMMISSION_POLICY.depth2, platformRate: COMMISSION_POLICY.platform };
   }
-  // Tầng 3 đến tầng n: 5%
-  return { ctvRate: COMMISSION_POLICY.depth3Plus, platformRate: COMMISSION_POLICY.platform };
+  if (d === 3) {
+    return { ctvRate: COMMISSION_POLICY.depth3, platformRate: COMMISSION_POLICY.platform };
+  }
+  // Tầng 4 đến tầng n: 3%
+  return { ctvRate: COMMISSION_POLICY.depth4Plus, platformRate: COMMISSION_POLICY.platform };
 }
 
 /**
@@ -311,9 +324,9 @@ export function calculateMonthlySettlement(monthStr, { partners = [], customers 
     branchRevenue[p.id] = computeBranchRevenue(p.id);
   });
 
-  // 4. Tính Thưởng doanh số cấp quản lí 4% (branchFee):
+  // 4. Tính Thưởng doanh số cấp quản lí 2% (branchFee):
   // Chỉ áp dụng với Cộng tác viên được chỉ định:
-  // branchFee[partner] = 4% × Σ branchRevenue[các đối tác CON TRỰC TIẾP] (nếu được chỉ định)
+  // branchFee[partner] = 2% × Σ branchRevenue[các đối tác CON TRỰC TIẾP] (nếu được chỉ định)
   const branchFees = {};
   let totalBranchFee = 0;
 
@@ -337,7 +350,7 @@ export function calculateMonthlySettlement(monthStr, { partners = [], customers 
   });
 
   // 5. Tổng chi phí / Doanh thu
-  // Tổng chi phí = Tổng hoa hồng CTV + Phần nền tảng + Tổng thưởng doanh số cấp quản lí 4%
+  // Tổng chi phí = Tổng hoa hồng CTV + Phần nền tảng + Tổng thưởng doanh số cấp quản lí 2%
   const totalCost = totalCtvCommission + totalPlatformShare + totalBranchFee;
   const costPercent = totalPeriodRevenue > 0
     ? Math.round((totalCost / totalPeriodRevenue) * 1000) / 10 // 1 số lẻ (VD: 16.1)

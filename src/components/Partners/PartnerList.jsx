@@ -64,7 +64,7 @@ export default function PartnerList({
               <th className="py-2.5 px-3 sm:px-4 text-right">Sổ khách</th>
               <th className="py-2.5 px-3 sm:px-4 text-right">Doanh thu nhánh</th>
               <th className="py-2.5 px-3 sm:px-4 text-right">Hoa hồng CTV</th>
-              <th className="py-2.5 px-3 sm:px-4 text-right">Phí nhánh 1%</th>
+              <th className="py-2.5 px-3 sm:px-4 text-right" title="Thưởng quản lý kinh doanh: 2% doanh thu Đối tác do mình bảo trợ ra">Thưởng QL 2%</th>
               <th className="py-2.5 px-3 sm:px-4 text-right font-bold text-slate-900">Tổng phải trả</th>
               <th className="py-2.5 px-3 sm:px-4 text-center">Đã chốt</th>
               <th className="py-2.5 px-3 sm:px-4 text-right">Thao tác</th>
@@ -143,7 +143,7 @@ export default function PartnerList({
                       {formatVND(row.commission)}
                     </td>
 
-                    {/* Cột 6: Phí nhánh 1% */}
+                    {/* Cột 6: Thưởng QL 2% */}
                     <td className="py-3 px-3 sm:px-4 text-right font-medium text-amber-700">
                       {formatVND(row.branchFee)}
                     </td>

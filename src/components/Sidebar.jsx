@@ -203,31 +203,47 @@ export default function Sidebar({
           )}
         </nav>
 
-        {/* Policy card: Plan V5 Two Independent Systems */}
+        {/* Policy card: Chính sách Hoa hồng 2026 */}
         <div className="p-3 mx-3 my-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
           <div className="font-semibold text-slate-900 flex items-center justify-between mb-2">
             <span className="flex items-center gap-1.5 font-bold">
               <GitFork className="w-3.5 h-3.5 text-sky-600" />
-              <span>Chính sách chiết khấu</span>
+              <span>Chính sách hoa hồng</span>
             </span>
-            <span className="text-[10px] text-sky-700 bg-white px-1.5 py-0.5 rounded border border-sky-300 font-bold">Plan V5</span>
+            <span className="text-[10px] text-emerald-700 bg-white px-1.5 py-0.5 rounded border border-emerald-300 font-bold">2026</span>
           </div>
 
-          {/* A. Chuỗi khách: */}
+          {/* 1. Đối tác kinh doanh */}
           <div className="space-y-1.5 text-[11px] text-slate-600">
-            <div className="font-bold text-slate-800 text-[11px]">A. Chuỗi khách:</div>
+            <div className="font-bold text-slate-800 text-[11px]">1. Đối tác kinh doanh:</div>
             <div className="flex justify-between pl-1">
-              <span>1. KH trực tiếp:</span>
+              <span>F1:</span>
               <span className="font-bold text-sky-700">{COMMISSION_POLICY.depth1}%</span>
             </div>
             <div className="flex justify-between pl-1">
-              <span>2. KH gián tiếp 1:</span>
+              <span>F2:</span>
               <span className="font-bold text-sky-700">{COMMISSION_POLICY.depth2}%</span>
             </div>
             <div className="flex justify-between pl-1">
-              <span>3. KH gián tiếp 2 và mở rộng :</span>
-              <span className="font-bold text-sky-700">{COMMISSION_POLICY.depth3Plus}%</span>
+              <span>F3:</span>
+              <span className="font-bold text-sky-700">{COMMISSION_POLICY.depth3}%</span>
             </div>
+            <div className="flex justify-between pl-1">
+              <span>F4 - Fn:</span>
+              <span className="font-bold text-sky-700">{COMMISSION_POLICY.depth4Plus}%</span>
+            </div>
+          </div>
+
+          {/* 2. Quản lý kinh doanh */}
+          <div className="mt-2.5 pt-2 border-t border-slate-200 text-[11px] text-slate-600">
+            <div className="font-bold text-amber-800 text-[11px] mb-1">2. Quản lý kinh doanh:</div>
+            <div className="flex justify-between pl-1">
+              <span>Thưởng bảo trợ:</span>
+              <span className="font-bold text-amber-700">+{COMMISSION_POLICY.branchFee}% DT</span>
+            </div>
+            <p className="text-[10px] text-slate-500 pl-1 mt-0.5 leading-tight">
+              Thêm 2% doanh thu Đối tác do mình bảo trợ ra
+            </p>
           </div>
         </div>
 

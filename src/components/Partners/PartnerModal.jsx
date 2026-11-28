@@ -271,14 +271,14 @@ export default function PartnerModal({ isOpen, onClose, onSave, partnerToEdit, p
               </div>
             </div>
 
-            {/* Chỉ định hưởng Thưởng quản lý 4% (Chính sách nội bộ chỉ định) */}
+            {/* Chỉ định hưởng Thưởng quản lý 2% (Chính sách nội bộ chỉ định) */}
             <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-lg flex items-center justify-between gap-3">
               <div>
                 <label className="font-semibold text-slate-800 text-xs block cursor-pointer" htmlFor="isDesignatedManager">
-                  Chỉ định hưởng Thưởng doanh số cấp quản lí (4%)
+                  Chỉ định hưởng Thưởng quản lý kinh doanh (2%)
                 </label>
                 <p className="text-[10px] text-slate-500 mt-0.5">
-                  Chính sách nội bộ: Chỉ áp dụng cho CTV được chỉ định (mặc định: Nguyễn Minh Đạt &amp; Thân Thái Đức).
+                  Chính sách nội bộ: Thêm 2% doanh thu Đối tác do mình bảo trợ ra (Chỉ định: Nguyễn Minh Đạt &amp; Thân Thái Đức).
                 </p>
               </div>
               <input

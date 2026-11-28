@@ -865,7 +865,7 @@ export default function App() {
                 );
               })()}
 
-              {/* 4 Chỉ số: Doanh thu kỳ · Hoa hồng CTV · Phần nền tảng · Thưởng quản lý 4% */}
+              {/* 4 Chỉ số: Doanh thu kỳ · Hoa hồng CTV · Phần nền tảng · Thưởng quản lý 2% */}
               <StatCards
                 settlementResult={displayedSettlementResult}
                 customers={displayedCustomers}
@@ -962,7 +962,7 @@ export default function App() {
                 <div>
                   <h2 className="text-base font-bold text-slate-900">Chuỗi Khách Hàng & Doanh Thu Trọn Đời</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    1. KH trực tiếp ({COMMISSION_POLICY.depth1}%) &bull; 2. KH gián tiếp 1 ({COMMISSION_POLICY.depth2}%) &bull; 3. KH gián tiếp 2 và mở rộng ({COMMISSION_POLICY.depth3Plus}%)
+                    F1: KH trực tiếp ({COMMISSION_POLICY.depth1}%) &bull; F2: KH gián tiếp 1 ({COMMISSION_POLICY.depth2}%) &bull; F3: KH gián tiếp 2 ({COMMISSION_POLICY.depth3}%) &bull; F4 - Fn: Mở rộng ({COMMISSION_POLICY.depth4Plus}%)
                   </p>
                 </div>
 

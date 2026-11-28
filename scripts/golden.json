@@ -1,12 +1,12 @@
 {
   "month": "2026-11",
-  "generatedAt": "2026-11-08T08:32:39.216Z",
+  "generatedAt": "2026-11-28T08:26:00.943Z",
   "periodRevenue": 172000000,
-  "totalCtvCommission": 26700000,
+  "totalCtvCommission": 12220000,
   "totalPlatformShare": 0,
-  "totalBranchFee": 4240000,
-  "totalCost": 30940000,
-  "costPercent": 18.0,
+  "totalBranchFee": 2120000,
+  "totalCost": 14340000,
+  "costPercent": 8.3,
   "partnerRows": [
     {
       "partnerId": "P1",
@@ -14,9 +14,9 @@
       "partnerName": "Bs. Nguyễn Văn A",
       "ownRevenue": 86000000,
       "branchRevenue": 172000000,
-      "commission": 12300000,
-      "branchFee": 3440000,
-      "total": 15740000
+      "commission": 5900000,
+      "branchFee": 1720000,
+      "total": 7620000
     },
     {
       "partnerId": "P2",
@@ -24,9 +24,9 @@
       "partnerName": "Trần Thị B",
       "ownRevenue": 66000000,
       "branchRevenue": 86000000,
-      "commission": 10400000,
-      "branchFee": 800000,
-      "total": 11200000
+      "commission": 4720000,
+      "branchFee": 400000,
+      "total": 5120000
     },
     {
       "partnerId": "P3",
@@ -34,9 +34,9 @@
       "partnerName": "Lê Hoàng C",
       "ownRevenue": 20000000,
       "branchRevenue": 20000000,
-      "commission": 4000000,
+      "commission": 1600000,
       "branchFee": 0,
-      "total": 4000000
+      "total": 1600000
     },
     {
       "partnerId": "P4",

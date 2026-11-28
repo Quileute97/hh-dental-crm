@@ -142,7 +142,7 @@ export default function SettlementView({
           <span className="font-bold text-emerald-700 text-xs sm:text-sm truncate block">{formatVND(totalCtvCommission)}</span>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-2.5 sm:p-3 text-xs">
-          <span className="text-amber-600 text-[10px] block">Thưởng quản lý 4%</span>
+          <span className="text-amber-600 text-[10px] block">Thưởng quản lý 2%</span>
           <span className="font-bold text-amber-700 text-xs sm:text-sm truncate block">{formatVND(totalBranchFee)}</span>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-2.5 sm:p-3 text-xs">
@@ -174,7 +174,7 @@ export default function SettlementView({
                 <th className="py-2.5 px-3 sm:px-4 text-right">Sổ khách</th>
                 <th className="py-2.5 px-3 sm:px-4 text-right">Doanh thu nhánh</th>
                 <th className="py-2.5 px-3 sm:px-4 text-right">Hoa hồng CTV</th>
-                <th className="py-2.5 px-3 sm:px-4 text-right" title="Thưởng doanh số cấp quản lí 4%">Thưởng QL 4%</th>
+                <th className="py-2.5 px-3 sm:px-4 text-right" title="Thưởng quản lý kinh doanh: 2% doanh thu Đối tác do mình bảo trợ ra">Thưởng QL 2%</th>
                 <th className="py-2.5 px-3 sm:px-4 text-right font-bold text-slate-900">Tổng phải trả</th>
                 <th className="py-2.5 px-3 sm:px-4">Thông tin chuyển khoản</th>
                 <th className="py-2.5 px-3 sm:px-4 text-center">Trạng thái chốt</th>
@@ -220,7 +220,7 @@ export default function SettlementView({
                       {formatVND(row.commission)}
                     </td>
 
-                    {/* Phí nhánh 1% */}
+                    {/* Thưởng QL 2% */}
                     <td className="py-3 px-3 sm:px-4 text-right font-medium text-amber-700">
                       {formatVND(row.branchFee)}
                     </td>
