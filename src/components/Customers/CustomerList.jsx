@@ -70,10 +70,10 @@ export default function CustomerList({
             className="w-full sm:w-auto text-base sm:text-xs border border-slate-300 rounded-md py-1.5 px-2.5 bg-white focus:outline-none focus:ring-1 focus:ring-sky-500"
           >
             <option value="ALL">Tất cả chuỗi khách</option>
-            <option value="1">F1: KH trực tiếp ({COMMISSION_POLICY.depth1}%)</option>
-            <option value="2">F2: KH gián tiếp 1 ({COMMISSION_POLICY.depth2}%)</option>
-            <option value="3">F3: KH gián tiếp 2 ({COMMISSION_POLICY.depth3}%)</option>
-            <option value="4+">F4 - Fn: KH mở rộng ({COMMISSION_POLICY.depth4Plus}%)</option>
+            <option value="1">{role === 'frontdesk' ? 'F1: KH trực tiếp' : `F1: KH trực tiếp (${COMMISSION_POLICY.depth1}%)`}</option>
+            <option value="2">{role === 'frontdesk' ? 'F2: KH gián tiếp 1' : `F2: KH gián tiếp 1 (${COMMISSION_POLICY.depth2}%)`}</option>
+            <option value="3">{role === 'frontdesk' ? 'F3: KH gián tiếp 2' : `F3: KH gián tiếp 2 (${COMMISSION_POLICY.depth3}%)`}</option>
+            <option value="4+">{role === 'frontdesk' ? 'F4 - Fn: KH mở rộng' : `F4 - Fn: KH mở rộng (${COMMISSION_POLICY.depth4Plus}%)`}</option>
           </select>
         </div>
 
@@ -155,12 +155,12 @@ export default function CustomerList({
                                 : 'bg-purple-100 text-purple-800 border border-purple-200'
                           }`}>
                           {cust.depth === 1
-                            ? `F1 (Trực tiếp: ${COMMISSION_POLICY.depth1}%)`
+                            ? (role === 'frontdesk' ? 'F1 (Trực tiếp)' : `F1 (Trực tiếp: ${COMMISSION_POLICY.depth1}%)`)
                             : cust.depth === 2
-                              ? `F2 (Gián tiếp: ${COMMISSION_POLICY.depth2}%)`
+                              ? (role === 'frontdesk' ? 'F2 (Gián tiếp 1)' : `F2 (Gián tiếp: ${COMMISSION_POLICY.depth2}%)`)
                               : cust.depth === 3
-                                ? `F3 (Gián tiếp: ${COMMISSION_POLICY.depth3}%)`
-                                : `F${cust.depth} (Mở rộng: ${COMMISSION_POLICY.depth4Plus}%)`}
+                                ? (role === 'frontdesk' ? 'F3 (Gián tiếp 2)' : `F3 (Gián tiếp: ${COMMISSION_POLICY.depth3}%)`)
+                                : (role === 'frontdesk' ? `F${cust.depth} (Mở rộng)` : `F${cust.depth} (Mở rộng: ${COMMISSION_POLICY.depth4Plus}%)`)}
                         </span>
                       </td>
 
