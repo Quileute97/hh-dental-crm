@@ -19,9 +19,12 @@ import { can } from '../../config/permissions';
 export default function SettlementView({ 
   month, 
   settlementResult, 
-  onConfirmSettlement 
+  onConfirmSettlement,
+  onSettlePartner,
+  onUnsettlePartner
 }) {
   const { role } = useAuth();
+  const [loadingPartnerId, setLoadingPartnerId] = useState(null);
   const {
     periodRevenue = 0,
     totalCtvCommission = 0,
@@ -49,6 +52,29 @@ export default function SettlementView({
   function handleForceReSettle() {
     setConfirmReSettleOpen(false);
     onConfirmSettlement(month, true);
+  }
+
+  async function handleSettleSinglePartner(row, force = false) {
+    if (!onSettlePartner) return;
+    try {
+      setLoadingPartnerId(row.partnerId);
+      await onSettlePartner(row, force);
+    } finally {
+      setLoadingPartnerId(null);
+    }
+  }
+
+  async function handleUnsettleSinglePartner(row) {
+    if (!onUnsettlePartner) return;
+    if (!window.confirm(`Xác nhận hủy chốt sổ cho đối tác "${row.partnerName}"? Số liệu của đối tác sẽ quay về trạng thái Chưa chốt.`)) {
+      return;
+    }
+    try {
+      setLoadingPartnerId(row.partnerId);
+      await onUnsettlePartner(row);
+    } finally {
+      setLoadingPartnerId(null);
+    }
   }
 
   function handleExport() {
@@ -238,25 +264,70 @@ export default function SettlementView({
                       </div>
                     </td>
 
-                    {/* Trạng thái chốt */}
+                    {/* Trạng thái chốt & Nút chốt từng đối tác */}
                     <td className="py-3 px-3 sm:px-4 text-center">
                       {row.isSettled ? (
-                        <div className="space-y-0.5">
+                        <div className="flex flex-col items-center justify-center gap-1">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                             <span>Đã chốt</span>
                           </span>
                           {row.settledAt && (
-                            <span className="block text-[9px] text-slate-400 font-mono">
+                            <span className="text-[9px] text-slate-400 font-mono">
                               {new Date(row.settledAt).toLocaleDateString('vi-VN')}
                             </span>
                           )}
+                          {can(role, 'settleMonth') && onSettlePartner && (
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleSettleSinglePartner(row, true)}
+                                disabled={loadingPartnerId === row.partnerId}
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:text-sky-700 bg-slate-100 hover:bg-sky-50 rounded border border-slate-200 transition-colors disabled:opacity-50 cursor-pointer"
+                                title="Tính toán lại và chốt lại snapshot cho đối tác này"
+                              >
+                                <RotateCcw className="w-2.5 h-2.5" />
+                                <span>Chốt lại</span>
+                              </button>
+                              {onUnsettlePartner && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUnsettleSinglePartner(row)}
+                                  disabled={loadingPartnerId === row.partnerId}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:text-rose-600 bg-slate-50 hover:bg-rose-50 rounded border border-slate-200 transition-colors disabled:opacity-50 cursor-pointer"
+                                  title="Mở lại / Hủy chốt đối tác này"
+                                >
+                                  <span>Hủy</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                          <Clock className="w-3 h-3 text-amber-500" />
-                          <span>Chưa chốt</span>
-                        </span>
+                        <div className="flex flex-col items-center justify-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            <Clock className="w-3 h-3 text-amber-500" />
+                            <span>Chưa chốt</span>
+                          </span>
+                          {can(role, 'settleMonth') && onSettlePartner && (
+                            <button
+                              type="button"
+                              onClick={() => handleSettleSinglePartner(row, false)}
+                              disabled={loadingPartnerId === row.partnerId}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-sky-600 hover:bg-sky-700 active:bg-sky-800 rounded shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                              title={`Click để chốt sổ riêng cho đối tác ${row.partnerName}`}
+                            >
+                              {loadingPartnerId === row.partnerId ? (
+                                <span className="inline-block animate-pulse">Đang chốt...</span>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>Chốt sổ</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
                       )}
                     </td>
                   </tr>

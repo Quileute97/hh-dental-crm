@@ -12,7 +12,8 @@ export default function PartnerList({
   onEditPartner,
   onToggleStatus,
   onCopyReferralLink,
-  isBusinessManager = false
+  isBusinessManager = false,
+  onSettlePartner
 }) {
   const { role } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
@@ -167,10 +168,22 @@ export default function PartnerList({
                           <span>Đã chốt</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                          <Clock className="w-3 h-3 text-amber-500" />
-                          <span>Chưa chốt</span>
-                        </span>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            <Clock className="w-3 h-3 text-amber-500" />
+                            <span>Chưa chốt</span>
+                          </span>
+                          {onSettlePartner && can(role, 'settleMonth') && (
+                            <button
+                              type="button"
+                              onClick={() => onSettlePartner(row, false)}
+                              className="px-1.5 py-0.5 text-[10px] font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded transition-colors cursor-pointer shadow-xs"
+                              title={`Chốt sổ cho ${row.partnerName}`}
+                            >
+                              Chốt
+                            </button>
+                          )}
+                        </div>
                       )}
                     </td>
 

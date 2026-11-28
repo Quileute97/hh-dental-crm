@@ -34,6 +34,8 @@ import {
   apiSaveService,
   apiDeleteService,
   apiSaveSettlement,
+  apiSettlePartner,
+  apiUnsettlePartner,
   apiFetchAuditLogs,
   apiComputeMonth
 } from './services/api';
@@ -658,6 +660,54 @@ export default function App() {
   }
 
   // --------------------------------------------------------------------------
+  // HANDLERS: CHỐT SỔ & HỦY CHỐT TỪNG ĐỐI TÁC
+  // --------------------------------------------------------------------------
+  async function handleSettlePartner(partnerRow, force = false) {
+    if (!partnerRow?.partnerId) return;
+    const res = await apiSettlePartner(selectedMonth, partnerRow, force);
+    if (!res.ok) {
+      if (res.reason === 'forbidden') {
+        showToast('Bạn không có quyền chốt sổ đối tác này.', 'error');
+        return;
+      }
+      showToast(res.error || 'Có lỗi xảy ra khi chốt sổ đối tác.', 'error');
+      return;
+    }
+
+    if (res.data) {
+      setData(prev => ({
+        ...prev,
+        settlements: [
+          ...prev.settlements.filter(s => !(s.month === selectedMonth && s.partnerId === partnerRow.partnerId)),
+          res.data
+        ]
+      }));
+    }
+
+    showToast(`Đã chốt sổ thành công cho đối tác ${partnerRow.partnerName || partnerRow.partnerCode}!`);
+  }
+
+  async function handleUnsettlePartner(partnerRow) {
+    if (!partnerRow?.partnerId) return;
+    const res = await apiUnsettlePartner(selectedMonth, partnerRow.partnerId);
+    if (!res.ok) {
+      if (res.reason === 'forbidden') {
+        showToast('Bạn không có quyền hủy chốt sổ đối tác này.', 'error');
+        return;
+      }
+      showToast(res.error || 'Có lỗi xảy ra khi hủy chốt sổ đối tác.', 'error');
+      return;
+    }
+
+    setData(prev => ({
+      ...prev,
+      settlements: prev.settlements.filter(s => !(s.month === selectedMonth && s.partnerId === partnerRow.partnerId))
+    }));
+
+    showToast(`Đã mở lại (hủy chốt sổ) cho đối tác ${partnerRow.partnerName || partnerRow.partnerCode}!`);
+  }
+
+  // --------------------------------------------------------------------------
   // HANDLERS: NHẬT KÝ KIỂM TOÁN (AUDIT LOGS)
   // --------------------------------------------------------------------------
   async function handleOpenAuditLogs() {
@@ -974,6 +1024,7 @@ export default function App() {
                       onToggleStatus={handleTogglePartnerStatus}
                       onCopyReferralLink={handleCopyPartnerReferralLink}
                       isBusinessManager={isBusinessManager}
+                      onSettlePartner={handleSettlePartner}
                     />
                   )}
                 </div>
@@ -1015,6 +1066,8 @@ export default function App() {
                     month={selectedMonth}
                     settlementResult={displayedSettlementResult}
                     onConfirmSettlement={handleConfirmSettlement}
+                    onSettlePartner={handleSettlePartner}
+                    onUnsettlePartner={handleUnsettlePartner}
                   />
                 </div>
               </RequirePermission>

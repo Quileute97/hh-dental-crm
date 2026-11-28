@@ -275,6 +275,60 @@ testCustomersCredit[1].status = 'completed';
 const creditCompleted = calculateCustomerCredit(testCustomersCredit, 'X');
 assertEqual(creditCompleted, 500000, 'Y.status = completed -> Credit(X) = 500.000 ₫ (tổng, không cộng dồn)');
 
+// ----------------------------------------------------
+// TEST 6 — KIỂM TRA CHỐT SỔ TỪNG ĐỐI TÁC (INDIVIDUAL PARTNER SETTLEMENT)
+// ----------------------------------------------------
+console.log('\n--- TEST 6: KIỂM TRA CHỐT SỔ TỪNG ĐỐI TÁC (INDIVIDUAL SETTLEMENT) ---');
+
+// Ban đầu chưa có đối tác nào chốt sổ
+const initialSettlement = calculateMonthlySettlement('2026-11', {
+  partners: partnersTest1,
+  customers: customersTest1,
+  visits: visitsTest1,
+  settlements: []
+});
+assertEqual(initialSettlement.settlementCount, 0, 'Ban đầu settlementCount = 0');
+assertEqual(initialSettlement.isFullySettled, false, 'Ban đầu isFullySettled = false');
+assertEqual(initialSettlement.partnerRows.find(p => p.partnerId === 'P1').isSettled, false, 'P1 ban đầu chưa chốt');
+assertEqual(initialSettlement.partnerRows.find(p => p.partnerId === 'P2').isSettled, false, 'P2 ban đầu chưa chốt');
+
+// Admin click chốt sổ riêng cho P1
+const p1SettledAt = '2026-11-28T10:00:00.000Z';
+const singleSettlement = calculateMonthlySettlement('2026-11', {
+  partners: partnersTest1,
+  customers: customersTest1,
+  visits: visitsTest1,
+  settlements: [
+    {
+      month: '2026-11',
+      partnerId: 'P1',
+      partnerCode: 'REF-P1',
+      partnerName: 'Đối tác P1',
+      settledAt: p1SettledAt
+    }
+  ]
+});
+assertEqual(singleSettlement.settlementCount, 1, 'Sau khi chốt P1: settlementCount = 1');
+assertEqual(singleSettlement.isFullySettled, false, 'Chưa chốt hết: isFullySettled = false');
+assertEqual(singleSettlement.partnerRows.find(p => p.partnerId === 'P1').isSettled, true, 'P1 đã chốt');
+assertEqual(singleSettlement.partnerRows.find(p => p.partnerId === 'P1').settledAt, p1SettledAt, 'P1 có đúng settledAt');
+assertEqual(singleSettlement.partnerRows.find(p => p.partnerId === 'P2').isSettled, false, 'P2 vẫn chưa chốt');
+assertEqual(singleSettlement.partnerRows.find(p => p.partnerId === 'P3').isSettled, false, 'P3 vẫn chưa chốt');
+
+// Admin chốt tiếp P2 và P3 -> toàn bộ kỳ trở thành đã chốt
+const allSettled = calculateMonthlySettlement('2026-11', {
+  partners: partnersTest1,
+  customers: customersTest1,
+  visits: visitsTest1,
+  settlements: [
+    { month: '2026-11', partnerId: 'P1', settledAt: p1SettledAt },
+    { month: '2026-11', partnerId: 'P2', settledAt: p1SettledAt },
+    { month: '2026-11', partnerId: 'P3', settledAt: p1SettledAt }
+  ]
+});
+assertEqual(allSettled.settlementCount, 3, 'Chốt cả 3 đối tác: settlementCount = 3');
+assertEqual(allSettled.isFullySettled, true, 'Tất cả đối tác đã chốt: isFullySettled = true');
+
 // KIỂM TRA KHẲNG ĐỊNH BƯỚC 4: ENGINE KHÔNG ĐỌC PARTNER.LEVEL
 console.log('\n--- BƯỚC 4: KIỂM TRA ENGINE KHÔNG ĐỌC PARTNER.LEVEL ---');
 const engineFilePath = path.join(process.cwd(), 'src', 'services', 'commissionEngine.js');

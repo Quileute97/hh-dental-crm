@@ -360,6 +360,180 @@ export async function apiSettleMonth(month, force = false) {
 // Alias tương thích code cũ
 export const apiSaveSettlement = apiSettleMonth;
 
+export async function apiSettlePartner(month, partnerRow, force = false) {
+  try {
+    if (!month || !partnerRow?.partnerId) {
+      return { ok: false, status: 400, error: 'Thiếu thông tin tháng hoặc đối tác cần chốt sổ.' };
+    }
+
+    const userRes = await supabase.auth.getUser();
+    const userId = userRes?.data?.user?.id || null;
+    const nowIso = new Date().toISOString();
+
+    const record = {
+      month,
+      partner_id: partnerRow.partnerId,
+      partner_code: partnerRow.partnerCode || '',
+      partner_name: partnerRow.partnerName || '',
+      own_revenue: Math.round(Number(partnerRow.ownRevenue || 0)),
+      branch_revenue: Math.round(Number(partnerRow.branchRevenue || 0)),
+      commission: Math.round(Number(partnerRow.commission || 0)),
+      branch_fee: Math.round(Number(partnerRow.branchFee || 0)),
+      total: Math.round(Number(partnerRow.total || 0)),
+      settled_at: nowIso,
+      settled_by: userId
+    };
+
+    // 1. Thử gọi RPC settle_partner nếu đã deploy trên Postgres
+    try {
+      const { data: rpcData, error: rpcError } = await supabase.rpc('settle_partner', {
+        p_month: month,
+        p_partner_id: partnerRow.partnerId,
+        p_force: force
+      });
+
+      if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+        const item = rpcData[0];
+        return {
+          ok: true,
+          status: 200,
+          data: {
+            month: item.month,
+            partnerId: item.partner_id,
+            partnerCode: item.partner_code,
+            partnerName: item.partner_name,
+            ownRevenue: Number(item.own_revenue || 0),
+            branchRevenue: Number(item.branch_revenue || 0),
+            commission: Number(item.commission || 0),
+            branchFee: Number(item.branch_fee || 0),
+            total: Number(item.total || 0),
+            settledAt: item.settled_at
+          }
+        };
+      }
+    } catch {
+      // Bỏ qua nếu RPC chưa tồn tại, chuyển sang lưu trực tiếp bằng upsert
+    }
+
+    // 2. Fallback upsert trực tiếp vào bảng settlements
+    const { data, error } = await supabase
+      .from('settlements')
+      .upsert(record, { onConflict: 'month, partner_id' })
+      .select();
+
+    if (error) {
+      if (isForbiddenError(error)) {
+        return {
+          ok: false,
+          reason: 'forbidden',
+          status: 403,
+          error: error.message || 'Không có quyền thực hiện chốt sổ đối tác.'
+        };
+      }
+      return { ok: false, status: 400, error: error.message };
+    }
+
+    // Ghi audit logs
+    try {
+      await supabase.from('audit_logs').insert({
+        action: 'PARTNER_SETTLED',
+        entity: 'SETTLEMENT',
+        payload: {
+          month,
+          partner_id: partnerRow.partnerId,
+          partner_code: partnerRow.partnerCode,
+          partner_name: partnerRow.partnerName,
+          total: record.total,
+          forced: force
+        },
+        actor: userId
+      });
+    } catch {
+      // ignore
+    }
+
+    const savedRow = (data && data[0]) ? data[0] : record;
+    return {
+      ok: true,
+      status: 200,
+      data: {
+        month: savedRow.month,
+        partnerId: savedRow.partner_id,
+        partnerCode: savedRow.partner_code,
+        partnerName: savedRow.partner_name,
+        ownRevenue: Number(savedRow.own_revenue || 0),
+        branchRevenue: Number(savedRow.branch_revenue || 0),
+        commission: Number(savedRow.commission || 0),
+        branchFee: Number(savedRow.branch_fee || 0),
+        total: Number(savedRow.total || 0),
+        settledAt: savedRow.settled_at
+      }
+    };
+  } catch (err) {
+    if (isForbiddenError(err)) {
+      return {
+        ok: false,
+        reason: 'forbidden',
+        status: 403,
+        error: err?.message || 'Không có quyền thực hiện chốt sổ đối tác.'
+      };
+    }
+    return { ok: false, status: 500, error: err.message };
+  }
+}
+
+export async function apiUnsettlePartner(month, partnerId) {
+  try {
+    if (!month || !partnerId) {
+      return { ok: false, status: 400, error: 'Thiếu thông tin tháng hoặc đối tác cần hủy chốt.' };
+    }
+
+    const userRes = await supabase.auth.getUser();
+    const userId = userRes?.data?.user?.id || null;
+
+    const { error } = await supabase
+      .from('settlements')
+      .delete()
+      .match({ month, partner_id: partnerId });
+
+    if (error) {
+      if (isForbiddenError(error)) {
+        return {
+          ok: false,
+          reason: 'forbidden',
+          status: 403,
+          error: error.message || 'Không có quyền hủy chốt sổ đối tác này.'
+        };
+      }
+      return { ok: false, status: 400, error: error.message };
+    }
+
+    // Ghi audit logs
+    try {
+      await supabase.from('audit_logs').insert({
+        action: 'PARTNER_UNSETTLED',
+        entity: 'SETTLEMENT',
+        payload: { month, partner_id: partnerId },
+        actor: userId
+      });
+    } catch {
+      // ignore
+    }
+
+    return { ok: true, status: 200, data: { month, partnerId } };
+  } catch (err) {
+    if (isForbiddenError(err)) {
+      return {
+        ok: false,
+        reason: 'forbidden',
+        status: 403,
+        error: err?.message || 'Không có quyền hủy chốt sổ.'
+      };
+    }
+    return { ok: false, status: 500, error: err.message };
+  }
+}
+
 // ----------------------------------------------------------------------------
 // 4. QUẢN LÝ ĐỐI TÁC (PARTNERS) & HỒ SƠ CCCD
 // ----------------------------------------------------------------------------
