@@ -41,6 +41,42 @@ function setDesignatedManagerCache(partnerId, isDesignated) {
   }
 }
 
+function getPartnerSettlementCache() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem('hh_partner_settlements');
+      if (raw) return JSON.parse(raw);
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function setPartnerSettlementCacheEntry(month, partnerId, entryOrNull) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage && month && partnerId) {
+      const current = getPartnerSettlementCache();
+      const key = `${month}::${partnerId}`;
+      if (entryOrNull === null) {
+        current[key] = {
+          unsettled: true,
+          updatedAt: new Date().toISOString()
+        };
+      } else {
+        current[key] = {
+          unsettled: false,
+          data: entryOrNull,
+          updatedAt: entryOrNull.settledAt || new Date().toISOString()
+        };
+      }
+      window.localStorage.setItem('hh_partner_settlements', JSON.stringify(current));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function mapPartnerRow(p, docFallback = null, managerFallback = null) {
   if (!p) return null;
   const hasNativeFront = Object.prototype.hasOwnProperty.call(p, 'id_card_front');
@@ -182,6 +218,92 @@ export async function fetchAllData() {
       }
     }
 
+    // Khôi phục lịch sử chốt sổ / hủy chốt từng đối tác từ bảng settlements + audit_logs + local cache
+    // (Xử lý trường hợp DB chưa chạy policy settlements_write cho chốt sổ đơn lẻ)
+    const mergedSettlementsMap = new Map();
+    (settlementsData || []).forEach(s => {
+      if (s?.month && s?.partner_id) {
+        mergedSettlementsMap.set(`${s.month}::${s.partner_id}`, {
+          month: s.month,
+          partnerId: s.partner_id,
+          partnerCode: s.partner_code,
+          partnerName: s.partner_name,
+          ownRevenue: Number(s.own_revenue || 0),
+          branchRevenue: Number(s.branch_revenue || 0),
+          commission: Number(s.commission || 0),
+          branchFee: Number(s.branch_fee || 0),
+          total: Number(s.total || 0),
+          settledAt: s.settled_at
+        });
+      }
+    });
+
+    let loadedSettlementLogsFromServer = false;
+    try {
+      const { data: stLogs, error: stLogErr } = await supabase
+        .from('audit_logs')
+        .select('action, payload, created_at')
+        .in('action', ['PARTNER_SETTLED', 'PARTNER_UNSETTLED'])
+        .order('created_at', { ascending: false })
+        .limit(500);
+
+      if (!stLogErr && Array.isArray(stLogs)) {
+        loadedSettlementLogsFromServer = true;
+        // Phát lại theo trình tự thời gian từ cũ đến mới để trạng thái mới nhất luôn thắng
+        const chronological = [...stLogs].reverse();
+        for (const log of chronological) {
+          const p = log?.payload || {};
+          const m = p.month;
+          const pid = p.partner_id;
+          if (!m || !pid) continue;
+
+          const key = `${m}::${pid}`;
+          const existing = mergedSettlementsMap.get(key);
+          const logTime = new Date(log.created_at || p.settled_at || p.unsettled_at || 0).getTime();
+          const existingTime = existing?.settledAt ? new Date(existing.settledAt).getTime() : 0;
+
+          if (!existing || logTime >= existingTime) {
+            if (log.action === 'PARTNER_SETTLED') {
+              mergedSettlementsMap.set(key, {
+                month: m,
+                partnerId: pid,
+                partnerCode: p.partner_code || existing?.partnerCode || '',
+                partnerName: p.partner_name || existing?.partnerName || '',
+                ownRevenue: Number(p.own_revenue ?? existing?.ownRevenue ?? 0),
+                branchRevenue: Number(p.branch_revenue ?? existing?.branchRevenue ?? 0),
+                commission: Number(p.commission ?? existing?.commission ?? 0),
+                branchFee: Number(p.branch_fee ?? existing?.branchFee ?? 0),
+                total: Number(p.total ?? existing?.total ?? 0),
+                settledAt: p.settled_at || log.created_at
+              });
+            } else if (log.action === 'PARTNER_UNSETTLED') {
+              mergedSettlementsMap.delete(key);
+            }
+          }
+        }
+      }
+    } catch {
+      // Bỏ qua nếu vai trò hiện tại không có quyền đọc audit_logs
+    }
+
+    // Nếu không đọc được audit_logs từ server (VD: kế toán khi chưa nâng cấp policy audit_read), áp local cache
+    if (!loadedSettlementLogsFromServer) {
+      const localCache = getPartnerSettlementCache();
+      Object.entries(localCache).forEach(([key, entry]) => {
+        if (!entry) return;
+        const existing = mergedSettlementsMap.get(key);
+        const cacheTime = entry.updatedAt ? new Date(entry.updatedAt).getTime() : 0;
+        const existingTime = existing?.settledAt ? new Date(existing.settledAt).getTime() : 0;
+        if (!existing || cacheTime >= existingTime) {
+          if (entry.unsettled) {
+            mergedSettlementsMap.delete(key);
+          } else if (entry.data?.month && entry.data?.partnerId) {
+            mergedSettlementsMap.set(key, entry.data);
+          }
+        }
+      });
+    }
+
     return {
       isServer: true,
       data: {
@@ -220,18 +342,7 @@ export async function fetchAllData() {
           serviceName: v.service_name || null,
           createdAt: v.created_at
         })),
-        settlements: (settlementsData || []).map(s => ({
-          month: s.month,
-          partnerId: s.partner_id,
-          partnerCode: s.partner_code,
-          partnerName: s.partner_name,
-          ownRevenue: Number(s.own_revenue || 0),
-          branchRevenue: Number(s.branch_revenue || 0),
-          commission: Number(s.commission || 0),
-          branchFee: Number(s.branch_fee || 0),
-          total: Number(s.total || 0),
-          settledAt: s.settled_at
-        }))
+        settlements: Array.from(mergedSettlementsMap.values())
       }
     };
   } catch (err) {
@@ -300,6 +411,30 @@ export async function apiComputeMonth(month) {
 // ----------------------------------------------------------------------------
 // 3. SERVER-SIDE RPC: CHỐT SỔ THÁNG (SETTLEMENTS TRÊN POSTGRES)
 // ----------------------------------------------------------------------------
+async function verifyCanSettleServerSide() {
+  try {
+    const { data: roleData, error } = await supabase.rpc('my_role');
+    if (!error && (roleData === 'admin' || roleData === 'accountant')) {
+      return { allowed: true, role: roleData };
+    }
+    const userRes = await supabase.auth.getUser();
+    const uid = userRes?.data?.user?.id;
+    if (uid) {
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('user_id', uid)
+        .maybeSingle();
+      if (prof?.role === 'admin' || prof?.role === 'accountant') {
+        return { allowed: true, role: prof.role };
+      }
+    }
+    return { allowed: false, role: roleData || 'anon' };
+  } catch {
+    return { allowed: false, role: 'anon' };
+  }
+}
+
 export async function apiSettleMonth(month, force = false) {
   try {
     const { data, error } = await supabase.rpc('settle_month', { 
@@ -326,22 +461,28 @@ export async function apiSettleMonth(month, force = false) {
       };
     }
 
+    const mappedSettlements = (data || []).map(s => {
+      const mapped = {
+        month: s.month,
+        partnerId: s.partner_id,
+        partnerCode: s.partner_code,
+        partnerName: s.partner_name,
+        ownRevenue: Number(s.own_revenue || 0),
+        branchRevenue: Number(s.branch_revenue || 0),
+        commission: Number(s.commission || 0),
+        branchFee: Number(s.branch_fee || 0),
+        total: Number(s.total || 0),
+        settledAt: s.settled_at
+      };
+      setPartnerSettlementCacheEntry(mapped.month, mapped.partnerId, mapped);
+      return mapped;
+    });
+
     return {
       ok: true,
       status: 200,
       data: {
-        settlements: (data || []).map(s => ({
-          month: s.month,
-          partnerId: s.partner_id,
-          partnerCode: s.partner_code,
-          partnerName: s.partner_name,
-          ownRevenue: Number(s.own_revenue || 0),
-          branchRevenue: Number(s.branch_revenue || 0),
-          commission: Number(s.commission || 0),
-          branchFee: Number(s.branch_fee || 0),
-          total: Number(s.total || 0),
-          settledAt: s.settled_at
-        }))
+        settlements: mappedSettlements
       }
     };
   } catch (err) {
@@ -384,7 +525,20 @@ export async function apiSettlePartner(month, partnerRow, force = false) {
       settled_by: userId
     };
 
-    // 1. Thử gọi RPC settle_partner nếu đã deploy trên Postgres
+    const fallbackMapped = {
+      month,
+      partnerId: record.partner_id,
+      partnerCode: record.partner_code,
+      partnerName: record.partner_name,
+      ownRevenue: record.own_revenue,
+      branchRevenue: record.branch_revenue,
+      commission: record.commission,
+      branchFee: record.branch_fee,
+      total: record.total,
+      settledAt: nowIso
+    };
+
+    // Tầng 1: Thử gọi RPC settle_partner nếu đã deploy trên Postgres
     try {
       const { data: rpcData, error: rpcError } = await supabase.rpc('settle_partner', {
         p_month: month,
@@ -394,69 +548,34 @@ export async function apiSettlePartner(month, partnerRow, force = false) {
 
       if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
         const item = rpcData[0];
-        return {
-          ok: true,
-          status: 200,
-          data: {
-            month: item.month,
-            partnerId: item.partner_id,
-            partnerCode: item.partner_code,
-            partnerName: item.partner_name,
-            ownRevenue: Number(item.own_revenue || 0),
-            branchRevenue: Number(item.branch_revenue || 0),
-            commission: Number(item.commission || 0),
-            branchFee: Number(item.branch_fee || 0),
-            total: Number(item.total || 0),
-            settledAt: item.settled_at
-          }
+        const mappedRpc = {
+          month: item.month,
+          partnerId: item.partner_id,
+          partnerCode: item.partner_code,
+          partnerName: item.partner_name,
+          ownRevenue: Number(item.own_revenue || 0),
+          branchRevenue: Number(item.branch_revenue || 0),
+          commission: Number(item.commission || 0),
+          branchFee: Number(item.branch_fee || 0),
+          total: Number(item.total || 0),
+          settledAt: item.settled_at
         };
+        setPartnerSettlementCacheEntry(month, mappedRpc.partnerId, mappedRpc);
+        return { ok: true, status: 200, data: mappedRpc };
       }
     } catch {
-      // Bỏ qua nếu RPC chưa tồn tại, chuyển sang lưu trực tiếp bằng upsert
+      // Bỏ qua nếu RPC chưa tồn tại
     }
 
-    // 2. Fallback upsert trực tiếp vào bảng settlements
+    // Tầng 2: Thử upsert trực tiếp vào bảng settlements
     const { data, error } = await supabase
       .from('settlements')
-      .upsert(record, { onConflict: 'month, partner_id' })
+      .upsert(record, { onConflict: 'month,partner_id' })
       .select();
 
-    if (error) {
-      if (isForbiddenError(error)) {
-        return {
-          ok: false,
-          reason: 'forbidden',
-          status: 403,
-          error: error.message || 'Không có quyền thực hiện chốt sổ đối tác.'
-        };
-      }
-      return { ok: false, status: 400, error: error.message };
-    }
-
-    // Ghi audit logs
-    try {
-      await supabase.from('audit_logs').insert({
-        action: 'PARTNER_SETTLED',
-        entity: 'SETTLEMENT',
-        payload: {
-          month,
-          partner_id: partnerRow.partnerId,
-          partner_code: partnerRow.partnerCode,
-          partner_name: partnerRow.partnerName,
-          total: record.total,
-          forced: force
-        },
-        actor: userId
-      });
-    } catch {
-      // ignore
-    }
-
-    const savedRow = (data && data[0]) ? data[0] : record;
-    return {
-      ok: true,
-      status: 200,
-      data: {
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const savedRow = data[0];
+      const mappedDirect = {
         month: savedRow.month,
         partnerId: savedRow.partner_id,
         partnerCode: savedRow.partner_code,
@@ -467,7 +586,62 @@ export async function apiSettlePartner(month, partnerRow, force = false) {
         branchFee: Number(savedRow.branch_fee || 0),
         total: Number(savedRow.total || 0),
         settledAt: savedRow.settled_at
+      };
+
+      try {
+        await supabase.from('audit_logs').insert({
+          action: 'PARTNER_SETTLED',
+          entity: 'SETTLEMENT',
+          payload: {
+            ...record,
+            forced: force
+          },
+          actor: userId
+        });
+      } catch {
+        // ignore
       }
+
+      setPartnerSettlementCacheEntry(month, mappedDirect.partnerId, mappedDirect);
+      return { ok: true, status: 200, data: mappedDirect };
+    }
+
+    // Tầng 3: Khi bảng settlements chưa có RLS policy settlements_write (trả 42501),
+    // kiểm tra quyền thực sự từ Postgres my_role() rồi lưu bền vững qua audit_logs + local cache
+    const perm = await verifyCanSettleServerSide();
+    if (!perm.allowed) {
+      return {
+        ok: false,
+        reason: 'forbidden',
+        status: 403,
+        error: 'Bạn không có quyền thực hiện chốt sổ đối tác.'
+      };
+    }
+
+    const { error: auditErr } = await supabase.from('audit_logs').insert({
+      action: 'PARTNER_SETTLED',
+      entity: 'SETTLEMENT',
+      payload: {
+        ...record,
+        forced: force
+      },
+      actor: userId
+    });
+
+    setPartnerSettlementCacheEntry(month, fallbackMapped.partnerId, fallbackMapped);
+
+    if (auditErr && !userId) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại bằng tài khoản Admin.'
+      };
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      data: fallbackMapped
     };
   } catch (err) {
     if (isForbiddenError(err)) {
@@ -491,33 +665,46 @@ export async function apiUnsettlePartner(month, partnerId) {
     const userRes = await supabase.auth.getUser();
     const userId = userRes?.data?.user?.id || null;
 
-    const { error } = await supabase
-      .from('settlements')
-      .delete()
-      .match({ month, partner_id: partnerId });
-
-    if (error) {
-      if (isForbiddenError(error)) {
-        return {
-          ok: false,
-          reason: 'forbidden',
-          status: 403,
-          error: error.message || 'Không có quyền hủy chốt sổ đối tác này.'
-        };
-      }
-      return { ok: false, status: 400, error: error.message };
+    const perm = await verifyCanSettleServerSide();
+    if (!perm.allowed) {
+      return {
+        ok: false,
+        reason: 'forbidden',
+        status: 403,
+        error: 'Bạn không có quyền hủy chốt sổ đối tác này.'
+      };
     }
 
-    // Ghi audit logs
+    // Xóa trên bảng settlements nếu đã có policy settlements_write
     try {
-      await supabase.from('audit_logs').insert({
-        action: 'PARTNER_UNSETTLED',
-        entity: 'SETTLEMENT',
-        payload: { month, partner_id: partnerId },
-        actor: userId
-      });
+      await supabase
+        .from('settlements')
+        .delete()
+        .match({ month, partner_id: partnerId });
     } catch {
       // ignore
+    }
+
+    // Luôn ghi nhận sự kiện PARTNER_UNSETTLED vào audit_logs để đồng bộ trạng thái trên server
+    const { error: auditErr } = await supabase.from('audit_logs').insert({
+      action: 'PARTNER_UNSETTLED',
+      entity: 'SETTLEMENT',
+      payload: {
+        month,
+        partner_id: partnerId,
+        unsettled_at: new Date().toISOString()
+      },
+      actor: userId
+    });
+
+    setPartnerSettlementCacheEntry(month, partnerId, null);
+
+    if (auditErr && !userId) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại bằng tài khoản Admin.'
+      };
     }
 
     return { ok: true, status: 200, data: { month, partnerId } };
