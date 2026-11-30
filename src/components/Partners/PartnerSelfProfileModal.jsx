@@ -213,8 +213,8 @@ export default function PartnerSelfProfileModal({ isOpen, onClose, partner, onSa
               {isBusyUploading
                 ? 'Đang tải ảnh...'
                 : isSaving
-                ? 'Đang lưu...'
-                : 'Lưu hồ sơ & Mã QR'}
+                  ? 'Đang lưu...'
+                  : 'Lưu hồ sơ & Mã QR'}
             </button>
           </div>
         </form>
