@@ -26,13 +26,17 @@ export default function BookedAppointments({
 
   const partnerMap = new Map((partners || []).map(p => [p.id, p]));
 
-  function handleAccept(cust, e) {
+  async function handleAccept(cust, e) {
     e.stopPropagation();
     if (onAcceptLead) {
       onAcceptLead(cust);
     } else if (onUpdateStatus) {
       setUpdatingId(cust.id);
-      onUpdateStatus(cust.id, 'treating').finally(() => setUpdatingId(null));
+      try {
+        await onUpdateStatus(cust.id, 'treating');
+      } finally {
+        setUpdatingId(null);
+      }
     }
   }
 

@@ -352,11 +352,13 @@ export default function App() {
   // --------------------------------------------------------------------------
   const currentPartner = useMemo(() => {
     if (!isPartner) return null;
+    const cleanUserEmail = (user?.email || '').trim().toLowerCase();
     return (data.partners || []).find(p =>
       (partnerId && (p.id === partnerId || p.code === partnerId)) ||
-      (!partnerId && (p.id === 'P1' || p.code === 'REF-A-FOUNDER'))
+      (cleanUserEmail && (p.email || '').trim().toLowerCase() === cleanUserEmail) ||
+      (!partnerId && !cleanUserEmail && (p.id === 'P1' || p.code === 'REF-A-FOUNDER'))
     ) || null;
-  }, [data.partners, isPartner, partnerId]);
+  }, [data.partners, isPartner, partnerId, user?.email]);
 
   const displayedPartners = useMemo(() => {
     if (!isPartner) return data.partners;

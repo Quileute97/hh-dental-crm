@@ -17,6 +17,30 @@ import {
 } from '../utils/imageUpload.js';
 import { isDesignatedManager } from './commissionEngine.js';
 
+/**
+ * Gọi Supabase RPC an toàn bằng async/await + try/catch.
+ * Lưu ý: supabase.rpc() trả về PostgrestFilterBuilder (thenable chỉ có .then, không có .catch),
+ * nên tuyệt đối không gọi .catch() trực tiếp trên kết quả của supabase.rpc().
+ */
+export async function safeRpc(fnName, params = undefined) {
+  try {
+    const response = params !== undefined
+      ? await supabase.rpc(fnName, params)
+      : await supabase.rpc(fnName);
+    return {
+      data: response?.data ?? null,
+      error: response?.error ?? null,
+      status: response?.status ?? 200
+    };
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : { message: String(err || 'Lỗi gọi RPC') },
+      status: 500
+    };
+  }
+}
+
 function getDesignatedManagerCache() {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -173,7 +197,11 @@ export async function fetchAllData() {
 
     const hasAuthError = allErrors.some(e => e.code === 'PGRST301' || (e.message || '').toLowerCase().includes('jwt') || (e.message || '').toLowerCase().includes('token'));
     if (hasAuthError) {
-      await supabase.auth.signOut().catch(() => {});
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Bỏ qua lỗi đăng xuất khi token hết hạn
+      }
       return {
         isServer: false,
         data: null,
@@ -426,7 +454,7 @@ function isForbiddenError(error) {
 // ----------------------------------------------------------------------------
 export async function apiComputeMonth(month) {
   try {
-    const { data, error } = await supabase.rpc('compute_month', { p_month: month });
+    const { data, error } = await safeRpc('compute_month', { p_month: month });
     if (error) {
       if (isForbiddenError(error)) {
         return { ok: false, reason: 'forbidden', rows: [] };
@@ -460,7 +488,7 @@ export async function apiComputeMonth(month) {
 // ----------------------------------------------------------------------------
 async function verifyCanSettleServerSide() {
   try {
-    const { data: roleData, error } = await supabase.rpc('my_role');
+    const { data: roleData, error } = await safeRpc('my_role');
     if (!error && (roleData === 'admin' || roleData === 'accountant')) {
       return { allowed: true, role: roleData };
     }
@@ -484,7 +512,7 @@ async function verifyCanSettleServerSide() {
 
 export async function apiSettleMonth(month, force = false) {
   try {
-    const { data, error } = await supabase.rpc('settle_month', { 
+    const { data, error } = await safeRpc('settle_month', { 
       p_month: month, 
       p_force: force 
     });
@@ -586,32 +614,28 @@ export async function apiSettlePartner(month, partnerRow, force = false) {
     };
 
     // Tầng 1: Thử gọi RPC settle_partner nếu đã deploy trên Postgres
-    try {
-      const { data: rpcData, error: rpcError } = await supabase.rpc('settle_partner', {
-        p_month: month,
-        p_partner_id: partnerRow.partnerId,
-        p_force: force
-      });
+    const { data: rpcData, error: rpcError } = await safeRpc('settle_partner', {
+      p_month: month,
+      p_partner_id: partnerRow.partnerId,
+      p_force: force
+    });
 
-      if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
-        const item = rpcData[0];
-        const mappedRpc = {
-          month: item.month,
-          partnerId: item.partner_id,
-          partnerCode: item.partner_code,
-          partnerName: item.partner_name,
-          ownRevenue: Number(item.own_revenue || 0),
-          branchRevenue: Number(item.branch_revenue || 0),
-          commission: Number(item.commission || 0),
-          branchFee: Number(item.branch_fee || 0),
-          total: Number(item.total || 0),
-          settledAt: item.settled_at
-        };
-        setPartnerSettlementCacheEntry(month, mappedRpc.partnerId, mappedRpc);
-        return { ok: true, status: 200, data: mappedRpc };
-      }
-    } catch {
-      // Bỏ qua nếu RPC chưa tồn tại
+    if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+      const item = rpcData[0];
+      const mappedRpc = {
+        month: item.month,
+        partnerId: item.partner_id,
+        partnerCode: item.partner_code,
+        partnerName: item.partner_name,
+        ownRevenue: Number(item.own_revenue || 0),
+        branchRevenue: Number(item.branch_revenue || 0),
+        commission: Number(item.commission || 0),
+        branchFee: Number(item.branch_fee || 0),
+        total: Number(item.total || 0),
+        settledAt: item.settled_at
+      };
+      setPartnerSettlementCacheEntry(month, mappedRpc.partnerId, mappedRpc);
+      return { ok: true, status: 200, data: mappedRpc };
     }
 
     // Tầng 2: Thử upsert trực tiếp vào bảng settlements
@@ -1018,7 +1042,7 @@ export async function apiUpdateMyPartnerKyc({
 }) {
   try {
     // 1. Thử RPC 6 tham số (migration 016 có p_bank_qr_image)
-    const { data: rpcData, error: rpcErr } = await supabase.rpc('update_my_partner_kyc', {
+    let { data: rpcData, error: rpcErr } = await safeRpc('update_my_partner_kyc', {
       p_id_card_front: idCardFront || null,
       p_id_card_back: idCardBack || null,
       p_bank_name: bankName ?? null,
@@ -1026,6 +1050,44 @@ export async function apiUpdateMyPartnerKyc({
       p_bank_account_name: bankAccountName ?? null,
       p_bank_qr_image: bankQrImage || null
     });
+
+    // 1b. Nếu DB mới chạy migration 010 (5 tham số, chưa có p_bank_qr_image), thử bản 5 tham số
+    if (rpcErr && (rpcErr.code === 'PGRST202' || String(rpcErr.message || '').includes('update_my_partner_kyc'))) {
+      const res5 = await safeRpc('update_my_partner_kyc', {
+        p_id_card_front: idCardFront || null,
+        p_id_card_back: idCardBack || null,
+        p_bank_name: bankName ?? null,
+        p_bank_account_no: bankAccountNo ?? null,
+        p_bank_account_name: bankAccountName ?? null
+      });
+      if (!res5.error && res5.data) {
+        rpcData = res5.data;
+        rpcErr = null;
+        const row5 = Array.isArray(res5.data) ? res5.data[0] : res5.data;
+        if (row5?.id && bankQrImage !== undefined) {
+          try {
+            const userRes5 = await supabase.auth.getUser();
+            await supabase.from('audit_logs').insert({
+              action: 'PARTNER_KYC_DOCUMENT',
+              entity: 'PARTNER_DOC',
+              payload: {
+                partner_id: row5.id,
+                partner_code: row5.code,
+                id_card_front: idCardFront || null,
+                id_card_back: idCardBack || null,
+                bank_qr_image: bankQrImage || null,
+                bank_name: bankName,
+                bank_account_no: bankAccountNo,
+                bank_account_name: bankAccountName
+              },
+              actor: userRes5?.data?.user?.id || null
+            });
+          } catch {
+            // ignore audit fallback error
+          }
+        }
+      }
+    }
 
     if (!rpcErr && rpcData) {
       const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
@@ -1049,75 +1111,112 @@ export async function apiUpdateMyPartnerKyc({
       };
     }
 
-    // 2. Fallback nếu migration 010/016 chưa chạy: thử lưu qua apiSavePartner (dành cho Admin)
-    if (currentPartner?.id) {
+    // 2. Fallback khi migration 010/016 chưa chạy trên Supabase
+    if (currentPartner?.id || isUuid(partnerId)) {
       const targetId = partnerId || currentPartner.id;
-      const saveRes = await apiSavePartner({
-        ...currentPartner,
-        id: targetId,
-        idCardFront: idCardFront || null,
-        idCardBack: idCardBack || null,
-        bankQrImage: bankQrImage || null,
-        bankName: bankName ?? currentPartner.bankName,
-        bankAccountNo: bankAccountNo ?? currentPartner.bankAccountNo,
-        bankAccountName: bankAccountName ?? currentPartner.bankAccountName,
-        hadIdCardDocs: Boolean(currentPartner.idCardFront || currentPartner.idCardBack || currentPartner.bankQrImage)
-      });
 
-      if (saveRes.ok) {
-        return saveRes;
+      // Kiểm tra vai trò & partner_id hiện tại qua async/await try-catch an toàn (không dùng .catch trên RPC builder)
+      const { data: roleFromDb } = await safeRpc('my_role');
+      if (roleFromDb === 'admin') {
+        const saveRes = await apiSavePartner({
+          ...(currentPartner || {}),
+          id: targetId,
+          idCardFront: idCardFront || null,
+          idCardBack: idCardBack || null,
+          bankQrImage: bankQrImage || null,
+          bankName: bankName ?? currentPartner?.bankName,
+          bankAccountNo: bankAccountNo ?? currentPartner?.bankAccountNo,
+          bankAccountName: bankAccountName ?? currentPartner?.bankAccountName,
+          hadIdCardDocs: Boolean(currentPartner?.idCardFront || currentPartner?.idCardBack || currentPartner?.bankQrImage)
+        });
+
+        if (saveRes.ok) {
+          return saveRes;
+        }
       }
 
-      // 3. Fallback cho chính đối tác (role = 'partner') lưu lên audit_logs + local cache khi chưa chạy migration 016
-      const { data: myPid } = await supabase.rpc('my_partner_id').catch(() => ({ data: null }));
-      if (myPid && myPid === targetId) {
+      // 3. Xác thực partner_id của chính CTV đang đăng nhập qua safeRpc('my_partner_id') + bảng profiles
+      const { data: myPid } = await safeRpc('my_partner_id');
+      let verifiedOwnPartnerId = isUuid(myPid) ? myPid : null;
+
+      let uid = null;
+      let authEmail = '';
+      try {
         const userRes = await supabase.auth.getUser();
-        const uid = userRes?.data?.user?.id || null;
+        uid = userRes?.data?.user?.id || null;
+        authEmail = (userRes?.data?.user?.email || '').trim().toLowerCase();
+      } catch {
+        uid = null;
+      }
+
+      if (!verifiedOwnPartnerId && uid) {
+        try {
+          const { data: prof } = await supabase
+            .from('profiles')
+            .select('partner_id, role')
+            .eq('user_id', uid)
+            .maybeSingle();
+          if (prof?.partner_id && isUuid(prof.partner_id)) {
+            verifiedOwnPartnerId = prof.partner_id;
+          } else if (
+            prof?.role === 'partner' &&
+            authEmail &&
+            currentPartner?.email &&
+            authEmail === currentPartner.email.trim().toLowerCase()
+          ) {
+            verifiedOwnPartnerId = targetId;
+          }
+        } catch {
+          // Bỏ qua lỗi đọc profiles dự phòng
+        }
+      }
+
+      if (verifiedOwnPartnerId && verifiedOwnPartnerId === targetId) {
         const docData = {
           idCardFront: idCardFront || null,
           idCardBack: idCardBack || null,
           bankQrImage: bankQrImage || null,
-          bankName: bankName ?? currentPartner.bankName,
-          bankAccountNo: bankAccountNo ?? currentPartner.bankAccountNo,
-          bankAccountName: bankAccountName ?? currentPartner.bankAccountName
+          bankName: bankName ?? currentPartner?.bankName ?? null,
+          bankAccountNo: bankAccountNo ?? currentPartner?.bankAccountNo ?? null,
+          bankAccountName: bankAccountName ?? currentPartner?.bankAccountName ?? null
         };
 
         setPartnerKycCache(targetId, docData);
 
-        await supabase.from('audit_logs').insert({
-          action: 'PARTNER_KYC_DOCUMENT',
-          entity: 'PARTNER_DOC',
-          payload: {
-            partner_id: targetId,
-            partner_code: currentPartner.code,
-            id_card_front: docData.idCardFront,
-            id_card_back: docData.idCardBack,
-            bank_qr_image: docData.bankQrImage,
-            bank_name: docData.bankName,
-            bank_account_no: docData.bankAccountNo,
-            bank_account_name: docData.bankAccountName
-          },
-          actor: uid
-        });
+        try {
+          await supabase.from('audit_logs').insert({
+            action: 'PARTNER_KYC_DOCUMENT',
+            entity: 'PARTNER_DOC',
+            payload: {
+              partner_id: targetId,
+              partner_code: currentPartner?.code || null,
+              id_card_front: docData.idCardFront,
+              id_card_back: docData.idCardBack,
+              bank_qr_image: docData.bankQrImage,
+              bank_name: docData.bankName,
+              bank_account_no: docData.bankAccountNo,
+              bank_account_name: docData.bankAccountName
+            },
+            actor: uid
+          });
+        } catch {
+          // Giữ bản lưu local cache ngay cả khi mạng hoặc audit_logs chập chờn
+        }
 
         return {
           ok: true,
           data: {
-            ...currentPartner,
+            ...(currentPartner || {}),
             ...docData,
             id: targetId
           }
         };
       }
 
-      if (isForbiddenError({ message: saveRes.error })) {
-        return {
-          ok: false,
-          requiresMigration: true,
-          error: 'Cần chạy migration 016_partner_bank_qr_image.sql trên Supabase để đối tác tự lưu hồ sơ.'
-        };
-      }
-      return saveRes;
+      return {
+        ok: false,
+        error: 'Tài khoản chưa liên kết đúng hồ sơ đối tác để cập nhật thông tin.'
+      };
     }
 
     return {
@@ -1436,29 +1535,25 @@ export async function apiResolveReferralCode(refCode) {
   const normalized = normalizeRefCode(refCode);
   if (!normalized) return null;
 
-  try {
-    const { data: rpcData, error: rpcErr } = await supabase.rpc('get_partner_by_ref_code', {
-      p_code: normalized
-    });
+  const { data: rpcData, error: rpcErr } = await safeRpc('get_partner_by_ref_code', {
+    p_code: normalized
+  });
 
-    if (!rpcErr && rpcData) {
-      const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
-      if (row?.id) {
-        return {
-          id: row.id,
-          code: row.code,
-          name: row.name,
-          title: row.title || null,
-          depth: Number(row.depth ?? 0),
-          f0Id: row.f0_id || row.id,
-          f0Code: row.f0_code || row.code,
-          f0Name: row.f0_name || row.name
-        };
-      }
-      return null;
+  if (!rpcErr && rpcData) {
+    const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    if (row?.id) {
+      return {
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        title: row.title || null,
+        depth: Number(row.depth ?? 0),
+        f0Id: row.f0_id || row.id,
+        f0Code: row.f0_code || row.code,
+        f0Name: row.f0_name || row.name
+      };
     }
-  } catch {
-    // Fallback sang bảng partners nếu RPC 009 chưa được deploy
+    return null;
   }
 
   try {

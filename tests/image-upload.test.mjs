@@ -1,10 +1,12 @@
+import fs from 'fs';
+import path from 'path';
 import {
   MAX_RAW_IMAGE_BYTES,
   validateIdCardFile,
   buildPartnerDocumentPath,
   isValidImageSource
 } from '../src/utils/imageUpload.js';
-import { mapPartnerRow } from '../src/services/api.js';
+import { mapPartnerRow, safeRpc } from '../src/services/api.js';
 
 function assert(condition, message) {
   if (!condition) {
@@ -138,5 +140,22 @@ assertEqual(fallbackMapped.idCardFront, 'data:image/jpeg;base64,FRONT', 'Fallbac
 assertEqual(fallbackMapped.idCardBack, 'data:image/jpeg;base64,BACK', 'Fallback audit_logs mặt sau hoạt động');
 assertEqual(fallbackMapped.bankQrImage, 'data:image/png;base64,QR_BANK', 'Fallback audit_logs ảnh QR Ngân hàng hoạt động');
 
-console.log('\n🎉 TOÀN BỘ KIỂM THỬ UPLOAD ẢNH CCCD ĐÃ THÀNH CÔNG 100%!');
+console.log('\n--- 5. KIỂM THỬ CHỐNG LỖI .catch() TRÊN POSTGREST BUILDER & safeRpc ---');
+const apiSource = fs.readFileSync(path.join(process.cwd(), 'src', 'services', 'api.js'), 'utf-8');
+assert(
+  !/\.rpc\([^)]*\)\s*\.catch\s*\(/.test(apiSource),
+  'Không tồn tại lệnh gọi .rpc(...).catch(...) trực tiếp gây lỗi TypeError runtime'
+);
+assert(
+  !/\.from\([^)]*\)[^;]*\.catch\s*\(/.test(apiSource),
+  'Không tồn tại lệnh gọi .from(...)....catch(...) trực tiếp trên PostgrestBuilder'
+);
+
+const rpcCheck = await safeRpc('my_partner_id');
+assert(
+  rpcCheck !== null && typeof rpcCheck === 'object' && 'data' in rpcCheck && 'error' in rpcCheck,
+  'safeRpc("my_partner_id") xử lý async/await an toàn không ném ngoại lệ'
+);
+
+console.log('\n🎉 TOÀN BỘ KIỂM THỬ UPLOAD ẢNH CCCD & RPC SAFETY ĐÃ THÀNH CÔNG 100%!');
 
