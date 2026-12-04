@@ -27,13 +27,11 @@ export default function Header({
         </button>
 
         <div className="flex items-center gap-2 sm:gap-2.5">
-          <img
-            src="/logo.png"
-            alt="HH Dental Clinic Logo"
-            className="h-8 w-auto object-contain mix-blend-multiply"
-          />
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xs tracking-wider shadow-xs shrink-0">
+            TM
+          </div>
           <span className="font-bold text-slate-800 text-sm tracking-tight hidden md:inline">
-            HH Dental Clinic
+            Toàn Mỹ CRM
           </span>
         </div>
       </div>

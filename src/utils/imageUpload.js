@@ -1,5 +1,5 @@
 /**
- * HH DENTAL CRM - PARTNER ID CARD (CCCD) IMAGE UPLOAD & COMPRESSION HELPERS
+ * TOÀN MỸ CRM - PARTNER ID CARD (CCCD) IMAGE UPLOAD & COMPRESSION HELPERS
  * Chứa các hàm kiểm tra hợp lệ thuần JS (chạy được trên Node test) và nén ảnh Canvas trên trình duyệt.
  */
 

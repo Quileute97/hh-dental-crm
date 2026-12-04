@@ -498,7 +498,7 @@ export default function AccountsView({
                   <input
                     type="email"
                     required
-                    placeholder="ten@hhdental.vn"
+                    placeholder="ten@toanmy.vn"
                     value={createForm.email}
                     onChange={e => setCreateForm({ ...createForm, email: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-sky-500"

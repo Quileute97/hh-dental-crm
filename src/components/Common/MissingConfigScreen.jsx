@@ -36,7 +36,7 @@ export default function MissingConfigScreen() {
         </div>
 
         <p className="text-[11px] text-slate-400">
-          HH Dental Clinic &bull; Multi-level Partner &amp; Customer System
+          Toàn Mỹ CRM &bull; Multi-level Partner &amp; Customer System
         </p>
       </div>
     </div>

@@ -1,6 +1,6 @@
-# HH Dental Clinic — CRM Quản Trị Đối Tác & Chuỗi Khách Hàng (Production-Ready)
+# Toàn Mỹ CRM — Quản Trị Đối Tác & Chuỗi Khách Hàng (Production-Ready)
 
-Hệ thống quản lý đối tác và bệnh nhân phòng khám **HH Dental Clinic** được chuẩn hóa theo mô hình **hai hệ thống độc lập**:
+Hệ thống quản lý đối tác và bệnh nhân **Toàn Mỹ CRM** được chuẩn hóa theo mô hình **hai hệ thống độc lập**:
 1. **Hệ thống 1 — Chuỗi khách hàng:** Hoa hồng tính theo **Độ sâu của khách trong chuỗi giới thiệu**, **Sàn không thu (0%)**, toàn bộ hoa hồng được **hoàn về Cộng tác viên (CTV) giới thiệu ban đầu**.
 2. **Hệ thống 2 — Cây đối tác:** Phí nhánh **1% trên toàn bộ doanh thu cây con trực tiếp**, không giới hạn số tầng.
 

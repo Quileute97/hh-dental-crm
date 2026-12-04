@@ -186,16 +186,14 @@ export default function LoginScreen({ onLoginSuccess, isModal = false, onClose }
       )}
 
       <div className={isModal ? 'text-center mb-5' : 'sm:mx-auto sm:w-full sm:max-w-lg text-center'}>
-        <img
-          src="/logo.png"
-          alt="HH Dental Clinic"
-          className="mx-auto h-12 w-auto object-contain mix-blend-multiply"
-        />
-        <h2 className="mt-2 text-center text-lg font-bold tracking-tight text-slate-900">
+        <div className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-base tracking-wider shadow-sm">
+          TM
+        </div>
+        <h2 className="mt-2.5 text-center text-lg font-bold tracking-tight text-slate-900">
           {mode === 'login' ? 'Đăng Nhập Hệ Thống' : 'Đăng Ký Tài Khoản Mới'}
         </h2>
         <p className="mt-0.5 text-center text-xs text-slate-500">
-          HH Dental Clinic &bull; Cổng Quản Trị &amp; Đối Tác
+          Toàn Mỹ CRM &bull; Cổng Quản Trị &amp; Đối Tác
         </p>
       </div>
 
@@ -247,7 +245,7 @@ export default function LoginScreen({ onLoginSuccess, isModal = false, onClose }
                     required
                     value={email}
                     onChange={e => setEmail(e.target.value)}
-                    placeholder="admin@hhdental.vn"
+                    placeholder="admin@toanmy.vn"
                     className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-md text-base sm:text-xs focus:ring-1 focus:ring-sky-500 focus:outline-none"
                   />
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />

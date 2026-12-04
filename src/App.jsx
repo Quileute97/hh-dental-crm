@@ -729,7 +729,7 @@ export default function App() {
       <div className="flex h-screen items-center justify-center bg-slate-50">
         <div className="text-center space-y-3">
           <div className="w-8 h-8 border-3 border-sky-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs text-slate-500 font-medium">Đang khởi tạo HH Dental CRM...</p>
+          <p className="text-xs text-slate-500 font-medium">Đang khởi tạo Toàn Mỹ CRM...</p>
         </div>
       </div>
     );
@@ -1060,7 +1060,7 @@ export default function App() {
                 <div>
                   <h2 className="text-base font-bold text-slate-900">Chuỗi Khách Hàng & Doanh Thu Trọn Đời</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    {role === 'frontdesk' 
+                    {role === 'frontdesk'
                       ? 'Quản lý hồ sơ điều trị & chuỗi khách hàng giới thiệu theo tầng (F1, F2, F3...)'
                       : `F1: KH trực tiếp (${COMMISSION_POLICY.depth1}%) • F2: KH gián tiếp 1 (${COMMISSION_POLICY.depth2}%) • F3: KH gián tiếp 2 (${COMMISSION_POLICY.depth3}%) • F4 - Fn: Mở rộng (${COMMISSION_POLICY.depth4Plus}%)`
                     }

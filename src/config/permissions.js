@@ -1,5 +1,5 @@
 /**
- * HH DENTAL CRM - UNIFIED PERMISSION MATRIX (MA TRẬN PHÂN QUYỀN DUY NHẤT)
+ * TOÀN MỸ CRM - UNIFIED PERMISSION MATRIX (MA TRẬN PHÂN QUYỀN DUY NHẤT)
  * Định nghĩa tập trung quyền hạn cho 4 vai trò:
  * - admin: Toàn quyền hệ thống & phân quyền tài khoản
  * - accountant: Quản lý đối soát, quyết toán, chốt sổ, xuất CSV, kiểm toán read-only

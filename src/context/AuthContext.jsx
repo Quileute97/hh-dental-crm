@@ -159,7 +159,7 @@ export function AuthProvider({ children }) {
     });
     setUser({
       id: 'demo-user-' + targetRole,
-      email: `${targetRole}@hhdental.vn`
+      email: `${targetRole}@toanmy.vn`
     });
   }
 

@@ -1,5 +1,5 @@
 /**
- * HH DENTAL CRM - REFERRAL LINK & PARTNER F0 TREE HELPERS
+ * TOÀN MỸ CRM - REFERRAL LINK & PARTNER F0 TREE HELPERS
  * Thuần JS, an toàn cho cả Browser lẫn Node ESM tests.
  */
 
