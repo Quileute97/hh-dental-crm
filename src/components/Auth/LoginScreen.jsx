@@ -186,9 +186,11 @@ export default function LoginScreen({ onLoginSuccess, isModal = false, onClose }
       )}
 
       <div className={isModal ? 'text-center mb-5' : 'sm:mx-auto sm:w-full sm:max-w-lg text-center'}>
-        <div className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-base tracking-wider shadow-sm">
-          TM
-        </div>
+        <img
+          src="/logo.svg"
+          alt="Toàn Mỹ CRM"
+          className="mx-auto w-14 h-14 object-contain drop-shadow-xs"
+        />
         <h2 className="mt-2.5 text-center text-lg font-bold tracking-tight text-slate-900">
           {mode === 'login' ? 'Đăng Nhập Hệ Thống' : 'Đăng Ký Tài Khoản Mới'}
         </h2>

@@ -132,9 +132,11 @@ export default function Sidebar({
         {/* Brand logo & mobile close button */}
         <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-600 to-blue-700 text-white flex items-center justify-center font-extrabold text-xs tracking-wider shadow-xs shrink-0">
-              TM
-            </div>
+            <img
+              src="/logo.svg"
+              alt="Toàn Mỹ CRM Logo"
+              className="w-9 h-9 object-contain shrink-0 drop-shadow-2xs"
+            />
             <div>
               <p className="text-sm font-bold text-slate-900 tracking-tight leading-tight">Toàn Mỹ CRM</p>
               <p className="text-[10px] text-sky-600 font-semibold uppercase tracking-wider mt-0.5">Hệ Thống Quản Trị</p>
