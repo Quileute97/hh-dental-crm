@@ -14,6 +14,7 @@ import {
   UserCheck,
   UserCog,
   Building2,
+  Ticket,
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -85,6 +86,14 @@ export default function Sidebar({
       icon: Users,
       badge: 'VIP',
       badgeColor: 'emerald',
+      visible: true,
+    },
+    {
+      id: 'voucher_studio',
+      label: 'Tạo Thẻ / Voucher',
+      icon: Ticket,
+      badge: '4K',
+      badgeColor: 'amber',
       visible: true,
     },
     {

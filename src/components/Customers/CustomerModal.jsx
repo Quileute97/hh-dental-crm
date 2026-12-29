@@ -127,6 +127,23 @@ export default function CustomerModal({
       const defaultStep = steps[0]?.name || 'Tư vấn & Thực hiện dịch vụ';
       const estimatedFirstPayment = Math.round(price * (steps[0]?.defaultShare || 0.3));
 
+      // Tự động bóc tách Mã Voucher khách hàng giới thiệu từ ghi chú đặt lịch OneTouch (VD: "Link mời: #REF-N5JY-KH0001")
+      let autoRefCustId = initialData.referrerCustomerId || '';
+      let autoOwnerPartnerId = initialData.ownerPartnerId || partners[0]?.id || '';
+      let autoLeadHint = null;
+      const inviteMatch = appointmentDetail.match(/Link mời:\s*#([A-Z0-9-]+)/i);
+      if (!autoRefCustId && inviteMatch && inviteMatch[1]) {
+        const resolvedInvite = resolveVoucherOrReferralInput(inviteMatch[1], customers, partners);
+        if (resolvedInvite.type === 'customer' && resolvedInvite.customer && resolvedInvite.customer.id !== initialData.id) {
+          autoRefCustId = resolvedInvite.customer.id;
+          autoOwnerPartnerId = resolvedInvite.customer.ownerPartnerId || autoOwnerPartnerId;
+          autoLeadHint = {
+            ok: true,
+            text: `Tự động nhận diện khách đặt lịch qua Thẻ Voucher #${resolvedInvite.customer.code} (${resolvedInvite.customer.name}) → Xếp Tầng F${resolvedInvite.nextDepth}`
+          };
+        }
+      }
+
       setFormData({
         name: initialData.name || '',
         phone: initialData.phone || '',
@@ -136,13 +153,13 @@ export default function CustomerModal({
         step: defaultStep,
         initialAmount: String(estimatedFirstPayment > 0 ? estimatedFirstPayment : price),
         paymentStatus: 'paid',
-        ownerPartnerId: initialData.ownerPartnerId || partners[0]?.id || '',
-        referrerCustomerId: initialData.referrerCustomerId || '',
+        ownerPartnerId: autoOwnerPartnerId,
+        referrerCustomerId: autoRefCustId,
         status: 'treating',
         note: appointmentDetail ? `Thông tin đặt hẹn: ${appointmentDetail}` : ''
       });
-      setVoucherCodeInput('');
-      setVoucherHint(null);
+      setVoucherCodeInput(inviteMatch?.[1]?.toUpperCase() || '');
+      setVoucherHint(autoLeadHint);
     } else {
       const s =
         bpServices[0] ||

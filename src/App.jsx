@@ -16,6 +16,7 @@ import LoginScreen from './components/Auth/LoginScreen';
 
 // Code-split các Tab view lớn bằng React.lazy
 const BusinessPartnersView = React.lazy(() => import('./components/BusinessPartners/BusinessPartnersView'));
+const VoucherGeneratorStudio = React.lazy(() => import('./components/Voucher/VoucherGeneratorStudio'));
 const PartnerTree = React.lazy(() => import('./components/Partners/PartnerTree'));
 const PartnerList = React.lazy(() => import('./components/Partners/PartnerList'));
 const CustomerList = React.lazy(() => import('./components/Customers/CustomerList'));
@@ -214,7 +215,7 @@ export default function App() {
 
   // Kiểm tra phân quyền chuyển Tab theo Ma trận can(role, ...)
   const allowedTabs = useMemo(() => {
-    const list = ['dashboard', 'customers'];
+    const list = ['dashboard', 'customers', 'voucher_studio'];
     if (can(role, 'viewBusinessPartners')) list.push('business_partners');
     if (can(role, 'viewOtherPartners')) list.push('partners');
     if (can(role, 'settleMonth')) list.push('commissions');
@@ -1227,8 +1228,21 @@ export default function App() {
               </RequirePermission>
             )}
 
+            {/* TAB 7: STUDIO TẠO THẺ THÀNH VIÊN & VOUCHER 4K (CHUẨN /TAO-VOUCHER) */}
+            {activeTab === 'voucher_studio' && (
+              <VoucherGeneratorStudio
+                initialPartner={currentPartner}
+                customers={displayedCustomers}
+                partners={displayedPartners}
+                businessPartners={data.businessPartners || []}
+                visits={data.visits}
+                onUseVoucherForNewCustomer={can(role, 'manageCustomers') ? handleOpenNewCustomerWithVoucher : undefined}
+                isEmbeddedTab={true}
+              />
+            )}
+
             {/* SOFT 404: KHÔNG TÌM THẤY TRANG */}
-            {!['dashboard', 'business_partners', 'partners', 'customers', 'commissions', 'reports', 'accounts'].includes(activeTab) && (
+            {!['dashboard', 'business_partners', 'partners', 'customers', 'voucher_studio', 'commissions', 'reports', 'accounts'].includes(activeTab) && (
               <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
                 <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 mb-4">
                   <AlertCircle className="w-8 h-8" />
@@ -1373,6 +1387,7 @@ export default function App() {
         isOpen={customerVoucherModalOpen}
         onClose={() => setCustomerVoucherModalOpen(false)}
         customer={selectedCustomerForVoucher}
+        customers={displayedCustomers}
         partners={data.partners}
         businessPartners={data.businessPartners || []}
         visits={data.visits}

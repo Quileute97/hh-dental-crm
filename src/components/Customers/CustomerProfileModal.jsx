@@ -29,6 +29,7 @@ import {
   VIP_TIERS,
   getBusinessCategoryBadgeClass
 } from '../../utils/ecosystem';
+import HumanCard from '../Voucher/HumanCard';
 
 export default function CustomerProfileModal({
   isOpen,
@@ -268,6 +269,38 @@ export default function CustomerProfileModal({
 
         {/* BODY NỘI DUNG HỒ SƠ */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-4 sm:space-y-5">
+          {/* THẺ THÀNH VIÊN 3D HUMANCARD CHUẨN /TAO-VOUCHER */}
+          <div className="rounded-2xl bg-[#090D14] p-4 sm:p-6 border border-slate-800 space-y-3 relative overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/80">
+              <span className="font-bold flex items-center gap-1.5 text-white">
+                <Crown className="w-4 h-4 text-amber-400" />
+                <span>Thẻ Thành Viên &amp; Voucher Hệ Sinh Thái (Di chuột nghiêng 3D)</span>
+              </span>
+              {onOpenCustomerVoucher && (
+                <button
+                  type="button"
+                  onClick={() => onOpenCustomerVoucher(customer)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF5722] hover:bg-[#ff6d3d] text-white font-bold text-[11px] transition-colors cursor-pointer shadow-md"
+                >
+                  <Ticket className="w-3.5 h-3.5" />
+                  <span>Mở Studio Tùy Chỉnh &amp; Tải PNG 4K</span>
+                </button>
+              )}
+            </div>
+
+            <HumanCard
+              partnerId={customer.code || customer.id}
+              idLabel={`VIP ${vipInfo.name.toUpperCase()} ID`}
+              branchName={(spendByBusiness[0]?.businessPartnerName || DEFAULT_BUSINESS_PARTNER_NAME).toUpperCase()}
+              voucherName={`VIP ${vipInfo.name.toUpperCase()} • ${vipInfo.discountLabel.toUpperCase()}`}
+              discount="GIẢM 500.000Đ KHI GIỚI THIỆU BẠN BÈ TRẢI NGHIỆM"
+              url={`onetouch-toanmygroup.cloud/dat-lich?ref=${customer.code || customer.id}`}
+              qrValue={`https://onetouch-toanmygroup.cloud/dat-lich?ref=${encodeURIComponent(customer.code || customer.id)}`}
+              theme={vipInfo.id === 'GOLD' ? 'gold' : vipInfo.id === 'DIAMOND' ? 'dark' : vipInfo.id === 'SILVER' ? 'ivory' : 'terracotta'}
+              codeType="qr"
+            />
+          </div>
+
           {/* HÀNG 1: THẺ ĐẶC QUYỀN VIP 4 HẠNG & TIẾN TRÌNH TÍCH LŨY CHI TIÊU */}
           <div className={`bg-gradient-to-br ${vipInfo.cardBgClass} border rounded-xl p-4 sm:p-5 space-y-4 shadow-2xs`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
