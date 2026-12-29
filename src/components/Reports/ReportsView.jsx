@@ -8,6 +8,7 @@ export default function ReportsView({
   customers,
   visits,
   partners,
+  businessPartners = [],
   settlementResult
 }) {
   const {
@@ -29,7 +30,7 @@ export default function ReportsView({
   }
 
   function handleExportVisits() {
-    exportVisitsToCSV(visits, customers);
+    exportVisitsToCSV(visits, customers, businessPartners);
   }
 
   return (
@@ -68,11 +69,11 @@ export default function ReportsView({
             <div className="flex items-center gap-2.5 text-emerald-700">
               <Users className="w-5 h-5 shrink-0" />
               <h3 className="font-bold text-sm text-slate-900">
-                Chuỗi Khách Hàng ({customers.length})
+                Chuỗi Khách Hàng &amp; VIP ({customers.length})
               </h3>
             </div>
             <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              Xuất toàn bộ cây khách hàng đa độ sâu: Mã KH, Tên, CTV sở hữu, Người giới thiệu, Độ sâu, Gói điều trị, Doanh thu tích lũy.
+              Xuất tệp khách hàng chung toàn hệ sinh thái: Mã ID đồng nhất, Hạng VIP (Đồng/Bạc/Vàng/Kim Cương), CTV ban đầu, Độ sâu, Tổng chi tiêu.
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
@@ -94,11 +95,11 @@ export default function ReportsView({
             <div className="flex items-center gap-2.5 text-purple-700">
               <Stethoscope className="w-5 h-5 shrink-0" />
               <h3 className="font-bold text-sm text-slate-900">
-                Lượt Khám & Lâm Sàng ({visits.length})
+                Lịch Sử Chi Tiêu Hệ Sinh Thái ({visits.length})
               </h3>
             </div>
             <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              Chi tiết các lượt điều trị: Mã lượt khám, Khách hàng, Bước điều trị, Số tiền, Trạng thái thanh toán, Thời gian khám.
+              Chi tiết giao dịch tại từng Đối tác Kinh doanh: Mã KH đồng nhất, Thương hiệu cung cấp dịch vụ, Gói dịch vụ, Số tiền, Thời gian.
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
@@ -152,7 +153,7 @@ export default function ReportsView({
             </span>
           </div>
           <div className="text-right">
-            <span className="text-slate-400 block text-[11px]">Nha khoa giữ lại thực tế</span>
+            <span className="text-slate-400 block text-[11px]">Hệ sinh thái giữ lại thực tế</span>
             <span className="text-base font-bold text-emerald-400">
               {formatVND(Math.max(0, periodRevenue - totalCost))} ({periodRevenue > 0 ? (100 - costPercent).toFixed(1) : 0}%)
             </span>

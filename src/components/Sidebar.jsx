@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   UserCheck,
   UserCog,
+  Building2,
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -64,17 +65,25 @@ export default function Sidebar({
       visible: true,
     },
     {
+      id: 'business_partners',
+      label: 'Đối tác Kinh doanh',
+      icon: Building2,
+      badge: 'Hệ sinh thái',
+      badgeColor: 'sky',
+      visible: can(role, 'viewBusinessPartners'),
+    },
+    {
       id: 'partners',
-      label: 'Cây đối tác',
+      label: 'Cộng tác viên (CTV)',
       icon: Network,
       badge: null,
       visible: can(role, 'viewOtherPartners'),
     },
     {
       id: 'customers',
-      label: 'Chuỗi khách hàng',
+      label: 'Khách hàng & VIP',
       icon: Users,
-      badge: 'Độ sâu',
+      badge: 'VIP',
       badgeColor: 'emerald',
       visible: true,
     },
@@ -139,7 +148,7 @@ export default function Sidebar({
             />
             <div>
               <p className="text-sm font-bold text-slate-900 tracking-tight leading-tight">Toàn Mỹ CRM</p>
-              <p className="text-[10px] text-sky-600 font-semibold uppercase tracking-wider mt-0.5">Hệ Thống Quản Trị</p>
+              <p className="text-[10px] text-sky-600 font-semibold uppercase tracking-wider mt-0.5">Hệ Sinh Thái Đa Dịch Vụ</p>
             </div>
           </div>
 
@@ -227,9 +236,9 @@ export default function Sidebar({
               <span className="text-[10px] text-emerald-700 bg-white px-1.5 py-0.5 rounded border border-emerald-300 font-bold">2026</span>
             </div>
 
-            {/* 1. Đối tác kinh doanh */}
+            {/* 1. Cộng tác viên (Hoa hồng chuỗi khách hàng) */}
             <div className="space-y-1.5 text-[11px] text-slate-600">
-              <div className="font-bold text-slate-800 text-[11px]">1. Đối tác kinh doanh:</div>
+              <div className="font-bold text-slate-800 text-[11px]">1. Cộng tác viên (Chuỗi KH):</div>
               <div className="flex justify-between pl-1">
                 <span>F1:</span>
                 <span className="font-bold text-sky-700">{COMMISSION_POLICY.depth1}%</span>

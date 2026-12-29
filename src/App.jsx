@@ -9,11 +9,13 @@ import PartnerSelfProfileModal from './components/Partners/PartnerSelfProfileMod
 import CustomerModal from './components/Customers/CustomerModal';
 import AddVisitModal from './components/Customers/AddVisitModal';
 import CustomerProfileModal from './components/Customers/CustomerProfileModal';
+import CustomerVoucherModal from './components/Customers/CustomerVoucherModal';
 import AuditLogModal from './components/Audit/AuditLogModal';
 import ServicePackageModal from './components/Services/ServicePackageModal';
 import LoginScreen from './components/Auth/LoginScreen';
 
 // Code-split các Tab view lớn bằng React.lazy
+const BusinessPartnersView = React.lazy(() => import('./components/BusinessPartners/BusinessPartnersView'));
 const PartnerTree = React.lazy(() => import('./components/Partners/PartnerTree'));
 const PartnerList = React.lazy(() => import('./components/Partners/PartnerList'));
 const CustomerList = React.lazy(() => import('./components/Customers/CustomerList'));
@@ -31,6 +33,8 @@ import {
   apiSaveCustomer,
   apiUpdateCustomerStatus,
   apiAddVisit,
+  apiSaveBusinessPartner,
+  apiDeleteBusinessPartner,
   apiSaveService,
   apiDeleteService,
   apiSaveSettlement,
@@ -43,6 +47,10 @@ import { calculateMonthlySettlement, COMMISSION_POLICY, isDesignatedManager } fr
 import { useAuth } from './context/AuthContext';
 import { formatVND } from './utils/formatters';
 import { isValidImageSource } from './utils/imageUpload';
+import {
+  ensureDefaultBusinessPartner,
+  getVoucherCodeFromSearch
+} from './utils/ecosystem';
 import {
   buildPartnerReferralLink,
   getReferralCodeFromUrl,
@@ -77,6 +85,7 @@ export default function App() {
 
   const [data, setData] = useState({
     partners: [],
+    businessPartners: ensureDefaultBusinessPartner([]),
     services: [],
     customers: [],
     visits: [],
@@ -106,9 +115,13 @@ export default function App() {
 
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [customerModalLead, setCustomerModalLead] = useState(null);
+  const [customerModalVoucherCode, setCustomerModalVoucherCode] = useState('');
   const [customerProfileModalOpen, setCustomerProfileModalOpen] = useState(false);
   const [selectedCustomerForProfile, setSelectedCustomerForProfile] = useState(null);
+  const [customerVoucherModalOpen, setCustomerVoucherModalOpen] = useState(false);
+  const [selectedCustomerForVoucher, setSelectedCustomerForVoucher] = useState(null);
   const [servicePackageModalOpen, setServicePackageModalOpen] = useState(false);
+  const [serviceModalBpId, setServiceModalBpId] = useState(null);
 
   // Modal "+ Doanh thu" cho khách hàng
   const [addVisitModalOpen, setAddVisitModalOpen] = useState(false);
@@ -137,7 +150,14 @@ export default function App() {
         setLoadError(res.error || 'Không thể kết nối với máy chủ Supabase. Vui lòng kiểm tra lại cấu hình.');
         setIsServerOnline(false);
       } else {
-        setData(res.data || { partners: [], services: [], customers: [], visits: [], settlements: [] });
+        setData(res.data || {
+          partners: [],
+          businessPartners: ensureDefaultBusinessPartner([]),
+          services: [],
+          customers: [],
+          visits: [],
+          settlements: []
+        });
         setIsServerOnline(res.isServer);
       }
     } catch (err) {
@@ -162,6 +182,10 @@ export default function App() {
     } else {
       clearSavedReferralCode();
       setPendingRefCode('');
+    }
+    const urlVoucher = typeof window !== 'undefined' ? getVoucherCodeFromSearch(window.location.search) : '';
+    if (urlVoucher) {
+      setCustomerModalVoucherCode(urlVoucher);
     }
   }, []);
 
@@ -191,6 +215,7 @@ export default function App() {
   // Kiểm tra phân quyền chuyển Tab theo Ma trận can(role, ...)
   const allowedTabs = useMemo(() => {
     const list = ['dashboard', 'customers'];
+    if (can(role, 'viewBusinessPartners')) list.push('business_partners');
     if (can(role, 'viewOtherPartners')) list.push('partners');
     if (can(role, 'settleMonth')) list.push('commissions');
     if (can(role, 'viewSystemRevenue')) list.push('reports');
@@ -597,8 +622,63 @@ export default function App() {
   }
 
   // --------------------------------------------------------------------------
-  // HANDLERS: GÓI DỊCH VỤ (SERVICE PACKAGES)
+  // HANDLERS: ĐỐI TÁC KINH DOANH (BUSINESS PARTNERS) & GÓI DỊCH VỤ (SERVICES)
   // --------------------------------------------------------------------------
+  async function handleSaveBusinessPartner(bp) {
+    const res = await apiSaveBusinessPartner(bp);
+    if (!res.ok) {
+      showToast(`Lỗi lưu Đối tác Kinh doanh: ${res.error || 'Không thể lưu'}`, 'error');
+      return false;
+    }
+    const saved = res.data || bp;
+    setData(prev => {
+      const current = prev.businessPartners || [];
+      const exists = current.some(item => item.id === saved.id || item.code === saved.code);
+      const nextList = exists
+        ? current.map(item => (item.id === saved.id || item.code === saved.code ? { ...item, ...saved } : item))
+        : [...current, saved];
+      return {
+        ...prev,
+        businessPartners: ensureDefaultBusinessPartner(nextList)
+      };
+    });
+    showToast(`Đã lưu Đối tác Kinh doanh "${saved.name}" vào Hệ sinh thái!`);
+    return true;
+  }
+
+  async function handleDeleteBusinessPartner(bpId) {
+    const target = (data.businessPartners || []).find(b => b.id === bpId);
+    const res = await apiDeleteBusinessPartner(bpId);
+    if (!res.ok) {
+      showToast(res.error || 'Không thể xóa Đối tác Kinh doanh.', 'error');
+      return false;
+    }
+    setData(prev => ({
+      ...prev,
+      businessPartners: ensureDefaultBusinessPartner(
+        (prev.businessPartners || []).filter(b => b.id !== bpId)
+      )
+    }));
+    showToast(`Đã xóa Đối tác Kinh doanh "${target?.name || bpId}"!`);
+    return true;
+  }
+
+  function handleOpenCustomerVoucher(customer) {
+    setSelectedCustomerForVoucher(customer);
+    setCustomerVoucherModalOpen(true);
+  }
+
+  function handleOpenNewCustomerWithVoucher(voucherCode = '') {
+    setCustomerModalLead(null);
+    setCustomerModalVoucherCode(voucherCode);
+    setCustomerModalOpen(true);
+  }
+
+  function handleOpenServicePackagesForPartner(bpId = null) {
+    setServiceModalBpId(bpId || null);
+    setServicePackageModalOpen(true);
+  }
+
   async function handleSaveService(service) {
     const res = await apiSaveService(service);
     if (!res.ok) {
@@ -991,17 +1071,32 @@ export default function App() {
           )}
 
           <Suspense fallback={<div className="p-8 text-center text-slate-400 text-xs">Đang nạp dữ liệu phân hệ...</div>}>
-            {/* TAB 2: ĐỐI TÁC (PARTNERS) */}
+            {/* TAB 1.5: ĐỐI TÁC KINH DOANH CUNG CẤP DỊCH VỤ (BUSINESS PARTNERS) */}
+            {activeTab === 'business_partners' && (
+              <RequirePermission role={role} action="viewBusinessPartners" onBack={() => setActiveTab('dashboard')}>
+                <BusinessPartnersView
+                  businessPartners={data.businessPartners || []}
+                  services={data.services || []}
+                  visits={data.visits || []}
+                  customers={data.customers || []}
+                  onSaveBusinessPartner={handleSaveBusinessPartner}
+                  onDeleteBusinessPartner={handleDeleteBusinessPartner}
+                  onOpenManageServicesForPartner={handleOpenServicePackagesForPartner}
+                />
+              </RequirePermission>
+            )}
+
+            {/* TAB 2: CỘNG TÁC VIÊN (CTV / AFFILIATE PARTNERS) */}
             {activeTab === 'partners' && (
               <RequirePermission role={role} action="viewOtherPartners" onBack={() => setActiveTab('dashboard')}>
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="text-base font-bold text-slate-900">
-                        Cây Đối Tác (Kỳ {selectedMonth})
+                        Cây Cộng Tác Viên — CTV (Kỳ {selectedMonth})
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Mạng lưới đối tác không giới hạn độ sâu — Tự động phân nhánh theo cây con
+                        Mạng lưới Cộng tác viên nhận hoa hồng từ chuỗi khách hàng trên toàn Hệ sinh thái Đối tác Kinh doanh
                       </p>
                     </div>
 
@@ -1054,15 +1149,17 @@ export default function App() {
               </RequirePermission>
             )}
 
-            {/* TAB 3: KHÁCH HÀNG (CUSTOMERS) */}
+            {/* TAB 3: KHÁCH HÀNG & ĐẶC QUYỀN VIP (CUSTOMERS) */}
             {activeTab === 'customers' && (
               <div className="space-y-4">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Chuỗi Khách Hàng & Doanh Thu Trọn Đời</h2>
+                  <h2 className="text-base font-bold text-slate-900">
+                    Khách Hàng Hệ Sinh Thái, Mã ID Đồng Nhất &amp; Đặc Quyền VIP
+                  </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {role === 'frontdesk'
-                      ? 'Quản lý hồ sơ điều trị & chuỗi khách hàng giới thiệu theo tầng (F1, F2, F3...)'
-                      : `F1: KH trực tiếp (${COMMISSION_POLICY.depth1}%) • F2: KH gián tiếp 1 (${COMMISSION_POLICY.depth2}%) • F3: KH gián tiếp 2 (${COMMISSION_POLICY.depth3}%) • F4 - Fn: Mở rộng (${COMMISSION_POLICY.depth4Plus}%)`
+                      ? 'Tệp khách hàng chung toàn hệ sinh thái • Tích lũy VIP (Đồng < 5tr, Bạc < 10tr, Vàng ≤ 100tr, Kim Cương > 100tr)'
+                      : `Hoa hồng CTV theo chuỗi KH: F1 (${COMMISSION_POLICY.depth1}%) • F2 (${COMMISSION_POLICY.depth2}%) • F3 (${COMMISSION_POLICY.depth3}%) • F4-Fn (${COMMISSION_POLICY.depth4Plus}%) • Tích lũy VIP liên thông`
                     }
                   </p>
                 </div>
@@ -1071,12 +1168,11 @@ export default function App() {
                   customers={displayedCustomers}
                   visits={data.visits}
                   partners={displayedPartners}
-                  onNewCustomer={() => {
-                    setCustomerModalLead(null);
-                    setCustomerModalOpen(true);
-                  }}
+                  businessPartners={data.businessPartners || []}
+                  onNewCustomer={() => handleOpenNewCustomerWithVoucher('')}
                   onOpenAddVisit={handleOpenAddVisit}
                   onViewCustomerProfile={handleViewCustomerProfile}
+                  onOpenCustomerVoucher={handleOpenCustomerVoucher}
                 />
               </div>
             )}
@@ -1112,6 +1208,7 @@ export default function App() {
                     customers={data.customers}
                     visits={data.visits}
                     partners={data.partners}
+                    businessPartners={data.businessPartners || []}
                     settlementResult={settlementResult}
                   />
                 </div>
@@ -1131,7 +1228,7 @@ export default function App() {
             )}
 
             {/* SOFT 404: KHÔNG TÌM THẤY TRANG */}
-            {!['dashboard', 'partners', 'customers', 'commissions', 'reports', 'accounts'].includes(activeTab) && (
+            {!['dashboard', 'business_partners', 'partners', 'customers', 'commissions', 'reports', 'accounts'].includes(activeTab) && (
               <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
                 <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 mb-4">
                   <AlertCircle className="w-8 h-8" />
@@ -1242,15 +1339,18 @@ export default function App() {
       <CustomerModal
         isOpen={customerModalOpen}
         initialData={customerModalLead}
+        initialVoucherCode={customerModalVoucherCode}
         onClose={() => {
           setCustomerModalOpen(false);
           setCustomerModalLead(null);
+          setCustomerModalVoucherCode('');
         }}
         onSaveCustomer={handleSaveCustomer}
         partners={data.partners}
+        businessPartners={data.businessPartners || []}
         customers={data.customers}
         services={data.services}
-        onOpenManageServices={() => setServicePackageModalOpen(true)}
+        onOpenManageServices={(bpId) => handleOpenServicePackagesForPartner(bpId)}
       />
 
       <CustomerProfileModal
@@ -1260,8 +1360,23 @@ export default function App() {
         customers={data.customers}
         visits={data.visits}
         partners={data.partners}
+        businessPartners={data.businessPartners || []}
         services={data.services}
         onAddVisit={handleSaveVisit}
+        onOpenCustomerVoucher={(cust) => {
+          setCustomerProfileModalOpen(false);
+          handleOpenCustomerVoucher(cust);
+        }}
+      />
+
+      <CustomerVoucherModal
+        isOpen={customerVoucherModalOpen}
+        onClose={() => setCustomerVoucherModalOpen(false)}
+        customer={selectedCustomerForVoucher}
+        partners={data.partners}
+        businessPartners={data.businessPartners || []}
+        visits={data.visits}
+        onUseVoucherForNewCustomer={can(role, 'manageCustomers') ? handleOpenNewCustomerWithVoucher : undefined}
       />
 
       <AddVisitModal
@@ -1271,12 +1386,18 @@ export default function App() {
         currentTotalRevenue={targetCustomerTotalRevenue}
         onSaveVisit={handleSaveVisit}
         services={data.services}
+        businessPartners={data.businessPartners || []}
       />
 
       <ServicePackageModal
         isOpen={servicePackageModalOpen}
-        onClose={() => setServicePackageModalOpen(false)}
+        onClose={() => {
+          setServicePackageModalOpen(false);
+          setServiceModalBpId(null);
+        }}
         services={data.services}
+        businessPartners={data.businessPartners || []}
+        initialBusinessPartnerId={serviceModalBpId}
         onSaveService={handleSaveService}
         onDeleteService={handleDeleteService}
       />

@@ -74,7 +74,40 @@ export const SERVICE_STEP_PRESETS = {
     ]
   },
 
-  // 6. Quy trình điều trị tổng quát chuẩn (Fallback)
+  // 6. Nhóm Salon Tóc & Tạo mẫu (Hệ sinh thái: VD Salon tóc Newhair)
+  hairSalon: {
+    groupName: 'Salon tóc & Phục hồi tóc',
+    keywords: ['tóc', 'uốn', 'nhuộm', 'duỗi', 'phục hồi keratin', 'salon', 'newhair', 'gội', 'tạo kiểu'],
+    steps: [
+      { name: 'Tư vấn kiểu tóc & Kiểm tra chất tóc', defaultShare: 0.20 },
+      { name: 'Thực hiện combo Cắt / Uốn / Nhuộm tạo kiểu', defaultShare: 0.60 },
+      { name: 'Phục hồi dưỡng chất chuyên sâu & Sấy hoàn thiện', defaultShare: 0.20 },
+    ]
+  },
+
+  // 7. Nhóm Spa, Thẩm mỹ & Chăm sóc da
+  spaBeauty: {
+    groupName: 'Spa & Chăm sóc sắc đẹp',
+    keywords: ['spa', 'chăm sóc da', 'trẻ hóa', 'massage', 'thẩm mỹ', 'laser', 'căng bóng', 'liệu trình da'],
+    steps: [
+      { name: 'Soi da / Thăm khám & Lên liệu trình cá nhân hóa', defaultShare: 0.25 },
+      { name: 'Thực hiện liệu trình chuyên sâu buổi chính', defaultShare: 0.55 },
+      { name: 'Phục hồi dưỡng chất & Hướng dẫn chăm sóc tại nhà', defaultShare: 0.20 },
+    ]
+  },
+
+  // 8. Quy trình dịch vụ tiêu chuẩn cho Đối tác Kinh doanh khác
+  ecosystemGeneral: {
+    groupName: 'Gói dịch vụ Hệ sinh thái',
+    keywords: [],
+    steps: [
+      { name: 'Tư vấn & Đăng ký gói dịch vụ trọn gói', defaultShare: 1.00 },
+      { name: 'Thực hiện dịch vụ đợt 1', defaultShare: 0.50 },
+      { name: 'Thực hiện dịch vụ tiếp theo & Hoàn tất', defaultShare: 0.50 },
+    ]
+  },
+
+  // 9. Quy trình điều trị nha khoa tổng quát chuẩn (Fallback Nha khoa)
   general: {
     groupName: 'Điều trị nha khoa tổng quát',
     keywords: [],
@@ -88,20 +121,30 @@ export const SERVICE_STEP_PRESETS = {
 };
 
 /**
- * Tự động tìm danh sách các bước mẫu (steps) phù hợp dựa trên tên gói dịch vụ
- * @param {string} serviceName Tên gói dịch vụ (ví dụ: "Niềng răng trong suốt Invisalign")
+ * Tự động tìm danh sách các bước mẫu (steps) phù hợp dựa trên tên gói dịch vụ và ngành nghề Đối tác Kinh doanh
+ * @param {string} serviceName Tên gói dịch vụ
+ * @param {string} businessCategory Ngành nghề của Đối tác Kinh doanh (VD: 'Nha khoa', 'Salon tóc', 'Spa & Làm đẹp'...)
  * @returns {Array<{ name: string, defaultShare: number }>} Danh sách bước mẫu
  */
-export function getPresetStepsForService(serviceName = '') {
-  if (!serviceName) return SERVICE_STEP_PRESETS.general.steps;
+export function getPresetStepsForService(serviceName = '', businessCategory = '') {
+  const catLower = String(businessCategory || '').trim().toLowerCase();
+  const lower = String(serviceName || '').toLowerCase();
 
-  const lower = serviceName.toLowerCase();
-
-  for (const key of ['orthodontics', 'implant', 'veneers', 'whitening', 'surgery']) {
+  for (const key of ['orthodontics', 'implant', 'veneers', 'whitening', 'surgery', 'hairSalon', 'spaBeauty']) {
     const preset = SERVICE_STEP_PRESETS[key];
     if (preset.keywords.some(kw => lower.includes(kw))) {
       return preset.steps;
     }
+  }
+
+  if (catLower.includes('tóc') || catLower.includes('salon')) {
+    return SERVICE_STEP_PRESETS.hairSalon.steps;
+  }
+  if (catLower.includes('spa') || catLower.includes('thẩm mỹ') || catLower.includes('làm đẹp')) {
+    return SERVICE_STEP_PRESETS.spaBeauty.steps;
+  }
+  if (catLower && !catLower.includes('nha khoa')) {
+    return SERVICE_STEP_PRESETS.ecosystemGeneral.steps;
   }
 
   return SERVICE_STEP_PRESETS.general.steps;

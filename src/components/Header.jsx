@@ -57,23 +57,23 @@ export default function Header({
             type="button"
             onClick={onOpenServicePackages}
             className="inline-flex items-center justify-center gap-1.5 p-1.5 sm:px-3 sm:py-1.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 hover:bg-sky-100 rounded-md transition-colors shadow-2xs shrink-0"
-            title="Quản lý và thêm gói dịch vụ điều trị nha khoa"
+            title="Quản lý gói dịch vụ của các Đối tác Kinh doanh trong hệ sinh thái"
           >
             <PackagePlus className="w-3.5 h-3.5 text-sky-600" />
             <span className="hidden sm:inline">Gói dịch vụ</span>
           </button>
         )}
 
-        {/* Nút Thêm đối tác - Chỉ Admin (can: managePartners) */}
+        {/* Nút Thêm Cộng tác viên - Chỉ Admin (can: managePartners) */}
         {can(role, 'managePartners') && (
           <button
             type="button"
             onClick={onOpenNewPartner}
             className="inline-flex items-center justify-center gap-1.5 p-1.5 sm:px-3 sm:py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors shrink-0"
-            title="Thêm đối tác mới vào cây phả hệ"
+            title="Thêm Cộng tác viên mới vào cây giới thiệu"
           >
             <Plus className="w-3.5 h-3.5 text-slate-500" />
-            <span className="hidden sm:inline">Thêm đối tác</span>
+            <span className="hidden sm:inline">Thêm CTV</span>
           </button>
         )}
 

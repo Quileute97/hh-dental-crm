@@ -16,6 +16,74 @@ import {
   buildPartnerDocumentPath
 } from '../utils/imageUpload.js';
 import { isDesignatedManager } from './commissionEngine.js';
+import {
+  DEFAULT_BUSINESS_PARTNER_ID,
+  DEFAULT_BUSINESS_PARTNER_CODE,
+  DEFAULT_BUSINESS_PARTNER_NAME,
+  DEFAULT_BUSINESS_PARTNER,
+  ensureDefaultBusinessPartner,
+  generateBusinessPartnerCode,
+  normalizeCustomersWithUnifiedCodes
+} from '../utils/ecosystem.js';
+
+function getEcosystemCache(storageKey) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) return JSON.parse(raw);
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function setEcosystemCache(storageKey, obj) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(storageKey, JSON.stringify(obj || {}));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function isMissingTableOrColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code || '');
+  const msg = String(error.message || '').toLowerCase();
+  return (
+    code === 'PGRST204' ||
+    code === 'PGRST205' ||
+    code === '42703' ||
+    code === '42P01' ||
+    msg.includes('schema cache') ||
+    msg.includes('column') ||
+    msg.includes('relation') ||
+    msg.includes('does not exist')
+  );
+}
+
+export function mapBusinessPartnerRow(bp) {
+  if (!bp) return null;
+  const isDefault =
+    Boolean(bp.is_default ?? bp.isDefault) ||
+    bp.id === DEFAULT_BUSINESS_PARTNER_ID ||
+    String(bp.code || '').toUpperCase() === DEFAULT_BUSINESS_PARTNER_CODE;
+
+  return {
+    id: bp.id,
+    code: String(bp.code || '').toUpperCase(),
+    name: bp.name,
+    category: bp.category || 'Nha khoa',
+    phone: bp.phone || '',
+    address: bp.address || '',
+    description: bp.description || '',
+    active: bp.active !== false,
+    isDefault,
+    createdAt: bp.created_at || bp.createdAt || null
+  };
+}
 
 /**
  * Gọi Supabase RPC an toàn bằng async/await + try/catch.
@@ -176,8 +244,9 @@ export function mapPartnerRow(p, docFallback = null, managerFallback = null) {
 // ----------------------------------------------------------------------------
 export async function fetchAllData() {
   try {
-    const [pRes, sRes, cRes, vRes, stRes] = await Promise.allSettled([
+    const [pRes, bpRes, sRes, cRes, vRes, stRes] = await Promise.allSettled([
       supabase.from('partners').select('*').order('depth', { ascending: true }),
+      supabase.from('business_partners').select('*').order('is_default', { ascending: false }).order('created_at', { ascending: true }),
       supabase.from('services').select('*').order('name'),
       supabase.from('customers').select('*').order('created_at', { ascending: false }),
       supabase.from('visits').select('*').order('occurred_at', { ascending: false }),
@@ -185,6 +254,8 @@ export async function fetchAllData() {
     ]);
 
     const partnersData = (pRes.status === 'fulfilled' && !pRes.value.error) ? pRes.value.data : [];
+    const hasNativeBpTable = bpRes.status === 'fulfilled' && !bpRes.value.error;
+    const rawBpData = hasNativeBpTable ? (bpRes.value.data || []) : [];
     const servicesData = (sRes.status === 'fulfilled' && !sRes.value.error) ? sRes.value.data : [];
     const customersData = (cRes.status === 'fulfilled' && !cRes.value.error) ? cRes.value.data : [];
     const visitsData = (vRes.status === 'fulfilled' && !vRes.value.error) ? vRes.value.data : [];
@@ -379,44 +450,188 @@ export async function fetchAllData() {
       });
     }
 
+    // Khôi phục dữ liệu Hệ sinh thái Đối tác Kinh doanh, Gói dịch vụ & Lịch sử chi tiêu
+    // (Hỗ trợ cả bảng native business_partners lẫn fallback audit_logs + localStorage)
+    const bpMap = new Map();
+    const localBpCache = getEcosystemCache('hh_business_partners');
+    Object.values(localBpCache).forEach(item => {
+      if (item?.id && !item.deleted) {
+        bpMap.set(item.id, mapBusinessPartnerRow(item));
+      }
+    });
+
+    (rawBpData || []).forEach(row => {
+      if (row?.id) {
+        bpMap.set(row.id, mapBusinessPartnerRow(row));
+      }
+    });
+
+    const serviceMetaMap = new Map();
+    const localServiceMeta = getEcosystemCache('hh_service_bp_map');
+    Object.entries(localServiceMeta).forEach(([sid, meta]) => {
+      if (sid && meta) serviceMetaMap.set(sid, meta);
+    });
+
+    const visitMetaMap = new Map();
+    const localVisitMeta = getEcosystemCache('hh_visit_bp_map');
+    Object.entries(localVisitMeta).forEach(([vid, meta]) => {
+      if (vid && meta) visitMetaMap.set(vid, meta);
+    });
+
+    const needsEcosystemAuditFallback =
+      !hasNativeBpTable ||
+      (Array.isArray(servicesData) && servicesData.length > 0 && !Object.prototype.hasOwnProperty.call(servicesData[0], 'business_partner_id')) ||
+      (Array.isArray(visitsData) && visitsData.length > 0 && !Object.prototype.hasOwnProperty.call(visitsData[0], 'business_partner_id'));
+
+    if (needsEcosystemAuditFallback) {
+      try {
+        const { data: ecoLogs, error: ecoErr } = await supabase
+          .from('audit_logs')
+          .select('action, payload, created_at')
+          .in('action', [
+            'BUSINESS_PARTNER_SAVED',
+            'BUSINESS_PARTNER_DELETED',
+            'SERVICE_ECOSYSTEM_META',
+            'VISIT_ECOSYSTEM_META'
+          ])
+          .order('created_at', { ascending: true })
+          .limit(500);
+
+        if (!ecoErr && Array.isArray(ecoLogs)) {
+          for (const log of ecoLogs) {
+            const p = log?.payload || {};
+            if (log.action === 'BUSINESS_PARTNER_SAVED' && p.id) {
+              if (!hasNativeBpTable) {
+                bpMap.set(p.id, mapBusinessPartnerRow(p));
+              }
+            } else if (log.action === 'BUSINESS_PARTNER_DELETED' && p.id) {
+              if (!hasNativeBpTable && p.id !== DEFAULT_BUSINESS_PARTNER_ID) {
+                bpMap.delete(p.id);
+              }
+            } else if (log.action === 'SERVICE_ECOSYSTEM_META' && p.service_id) {
+              serviceMetaMap.set(p.service_id, {
+                businessPartnerId: p.business_partner_id || DEFAULT_BUSINESS_PARTNER_ID,
+                description: p.description ?? ''
+              });
+            } else if (log.action === 'VISIT_ECOSYSTEM_META' && p.visit_id) {
+              visitMetaMap.set(p.visit_id, {
+                businessPartnerId: p.business_partner_id || DEFAULT_BUSINESS_PARTNER_ID,
+                businessPartnerName: p.business_partner_name || DEFAULT_BUSINESS_PARTNER_NAME
+              });
+            }
+          }
+        }
+      } catch {
+        // Bỏ qua nếu vai trò hiện tại không có quyền đọc audit_logs
+      }
+    }
+
+    const finalBusinessPartners = ensureDefaultBusinessPartner(Array.from(bpMap.values()));
+    const finalBpLookup = new Map(finalBusinessPartners.map(bp => [bp.id, bp]));
+    const defaultBp =
+      finalBusinessPartners.find(bp => bp.isDefault) ||
+      finalBusinessPartners[0] ||
+      DEFAULT_BUSINESS_PARTNER;
+
+    const mappedPartners = (partnersData || []).map(p => {
+      const managerFallback = designatedManagerMap.has(p.id) ? designatedManagerMap.get(p.id) : null;
+      return mapPartnerRow(p, kycDocMap.get(p.id) || null, managerFallback);
+    });
+
+    const mappedServices = (servicesData || []).map(s => {
+      const fallbackMeta = serviceMetaMap.get(s.id);
+      const rawBpId = s.business_partner_id || fallbackMeta?.businessPartnerId || defaultBp.id;
+      const resolvedBp = finalBpLookup.get(rawBpId) || defaultBp;
+      return {
+        id: s.id,
+        code: s.code,
+        name: s.name,
+        defaultPrice: Number(s.default_price || 0),
+        description: s.description ?? fallbackMeta?.description ?? '',
+        businessPartnerId: resolvedBp.id,
+        businessPartnerName: resolvedBp.name,
+        businessCategory: resolvedBp.category || 'Nha khoa',
+        active: s.active
+      };
+    });
+
+    const rawMappedCustomers = (customersData || []).map(c => ({
+      id: c.id,
+      code: c.code,
+      name: c.name,
+      phone: c.phone,
+      ownerPartnerId: c.owner_partner_id,
+      referrerCustomerId: c.referrer_customer_id,
+      depth: c.depth,
+      treatment: c.treatment,
+      status: c.status,
+      createdAt: c.created_at
+    }));
+
+    // Chuẩn hóa Mã ID khách hàng đồng nhất <MÃ_REF>-KH<SỐ> gắn với CTV ban đầu
+    const { customers: normalizedCustomers, migratedUpdates } = normalizeCustomersWithUnifiedCodes(
+      rawMappedCustomers,
+      mappedPartners
+    );
+
+    if (migratedUpdates.length > 0) {
+      // Đồng bộ nền mã khách hàng đồng nhất lên bảng customers trên Supabase (nếu tài khoản có quyền ghi)
+      (async () => {
+        for (const upd of migratedUpdates) {
+          try {
+            await supabase
+              .from('customers')
+              .update({ code: upd.newCode })
+              .eq('id', upd.id);
+          } catch {
+            // Bỏ qua nếu role chỉ có quyền đọc
+          }
+        }
+      })();
+    }
+
+    const serviceByName = new Map(mappedServices.map(s => [String(s.name || '').toLowerCase(), s]));
+
+    const mappedVisits = (visitsData || []).map(v => {
+      const vMeta = visitMetaMap.get(v.id);
+      const sMatched = v.service_name ? serviceByName.get(String(v.service_name).toLowerCase()) : null;
+      const rawBpId =
+        v.business_partner_id ||
+        vMeta?.businessPartnerId ||
+        sMatched?.businessPartnerId ||
+        defaultBp.id;
+      const resolvedBp = finalBpLookup.get(rawBpId) || defaultBp;
+      const resolvedBpName =
+        v.business_partner_name ||
+        vMeta?.businessPartnerName ||
+        resolvedBp.name ||
+        DEFAULT_BUSINESS_PARTNER_NAME;
+
+      return {
+        id: v.id,
+        customerId: v.customer_id,
+        amount: Number(v.amount || 0),
+        note: v.note,
+        occurredAt: v.occurred_at,
+        paymentStatus: v.payment_status || (v.note && (v.note.toLowerCase().includes('chưa thanh toán') || v.note.toLowerCase().includes('ghi nợ')) ? 'pending' : (v.note && v.note.toLowerCase().includes('thanh toán một phần')) ? 'partial' : 'paid'),
+        treatmentStep: v.treatment_step || null,
+        serviceCode: v.service_code || null,
+        serviceName: v.service_name || null,
+        businessPartnerId: resolvedBp.id,
+        businessPartnerName: resolvedBpName,
+        businessCategory: resolvedBp.category || 'Nha khoa',
+        createdAt: v.created_at
+      };
+    });
+
     return {
       isServer: true,
       data: {
-        partners: (partnersData || []).map(p => {
-          const managerFallback = designatedManagerMap.has(p.id) ? designatedManagerMap.get(p.id) : null;
-          return mapPartnerRow(p, kycDocMap.get(p.id) || null, managerFallback);
-        }),
-        services: (servicesData || []).map(s => ({
-          id: s.id,
-          code: s.code,
-          name: s.name,
-          defaultPrice: Number(s.default_price || 0),
-          active: s.active
-        })),
-        customers: (customersData || []).map(c => ({
-          id: c.id,
-          code: c.code,
-          name: c.name,
-          phone: c.phone,
-          ownerPartnerId: c.owner_partner_id,
-          referrerCustomerId: c.referrer_customer_id,
-          depth: c.depth,
-          treatment: c.treatment,
-          status: c.status,
-          createdAt: c.created_at
-        })),
-        visits: (visitsData || []).map(v => ({
-          id: v.id,
-          customerId: v.customer_id,
-          amount: Number(v.amount || 0),
-          note: v.note,
-          occurredAt: v.occurred_at,
-          paymentStatus: v.payment_status || (v.note && (v.note.toLowerCase().includes('chưa thanh toán') || v.note.toLowerCase().includes('ghi nợ')) ? 'pending' : (v.note && v.note.toLowerCase().includes('thanh toán một phần')) ? 'partial' : 'paid'),
-          treatmentStep: v.treatment_step || null,
-          serviceCode: v.service_code || null,
-          serviceName: v.service_name || null,
-          createdAt: v.created_at
-        })),
+        partners: mappedPartners,
+        businessPartners: finalBusinessPartners,
+        services: mappedServices,
+        customers: normalizedCustomers,
+        visits: mappedVisits,
         settlements: Array.from(mergedSettlementsMap.values())
       }
     };
@@ -426,6 +641,7 @@ export async function fetchAllData() {
       isServer: false,
       data: {
         partners: [],
+        businessPartners: ensureDefaultBusinessPartner([]),
         services: [],
         customers: [],
         visits: [],
@@ -1360,34 +1576,56 @@ export async function apiAddVisit(visit) {
       return { ok: false, error: 'customerId không hợp lệ (yêu cầu UUID)' };
     }
 
+    const bpIdValid = isUuid(visit.businessPartnerId)
+      ? visit.businessPartnerId
+      : DEFAULT_BUSINESS_PARTNER_ID;
+    const bpName = visit.businessPartnerName || DEFAULT_BUSINESS_PARTNER_NAME;
+
     const visitRecord = {
       ...(isEdit ? { id: visit.id } : { id: generateUuid() }),
       customer_id: customerIdValid,
       amount: Number(visit.amount || 0),
-      note: visit.note || 'Lượt điều trị',
+      note: visit.note || 'Lượt sử dụng dịch vụ',
       occurred_at: visit.occurredAt || new Date().toISOString(),
       payment_status: visit.paymentStatus || 'paid',
       treatment_step: visit.treatmentStep || visit.step || null,
       service_code: visit.serviceCode || null,
-      service_name: visit.serviceName || visit.package || null
+      service_name: visit.serviceName || visit.package || null,
+      business_partner_id: bpIdValid,
+      business_partner_name: bpName
     };
 
     let { data, error } = await supabase.from('visits').upsert(visitRecord).select().single();
-    if (error && (error.code === 'PGRST204' || (error.message || '').includes('schema cache') || error.code === '42703')) {
-      // Fallback nếu database Supabase chưa apply migration 006_visit_clinical_fields.sql:
-      // Lưu thông tin gói / bước / trạng thái vào note để không mất dữ liệu lâm sàng
+    let usedVisitMetaFallback = false;
+
+    // Tầng fallback 1: DB đã có cột lâm sàng (006) nhưng chưa chạy migration 017 (thiếu business_partner_id)
+    if (error && isMissingTableOrColumnError(error)) {
+      usedVisitMetaFallback = true;
+      const clinicalRecord = { ...visitRecord };
+      delete clinicalRecord.business_partner_id;
+      delete clinicalRecord.business_partner_name;
+
+      const retryClinical = await supabase.from('visits').upsert(clinicalRecord).select().single();
+      data = retryClinical.data;
+      error = retryClinical.error;
+    }
+
+    // Tầng fallback 2: DB chưa apply migration 006_visit_clinical_fields.sql
+    if (error && isMissingTableOrColumnError(error)) {
+      usedVisitMetaFallback = true;
       const fallbackNote = [
-        visit.serviceName ? `Gói: ${visit.serviceName}` : null,
+        bpName ? `Đối tác KD: ${bpName}` : null,
+        visit.serviceName || visit.package ? `Gói: ${visit.serviceName || visit.package}` : null,
         visit.treatmentStep || visit.step ? `Bước: ${visit.treatmentStep || visit.step}` : null,
         visit.paymentStatus ? `TT: ${visit.paymentStatus}` : null,
         visit.note
       ].filter(Boolean).join(' | ');
 
       const fallbackRecord = {
-        ...(isEdit ? { id: visit.id } : { id: generateUuid() }),
+        id: visitRecord.id,
         customer_id: customerIdValid,
         amount: Number(visit.amount || 0),
-        note: fallbackNote || 'Lượt điều trị',
+        note: fallbackNote || 'Lượt sử dụng dịch vụ',
         occurred_at: visit.occurredAt || new Date().toISOString()
       };
 
@@ -1401,6 +1639,35 @@ export async function apiAddVisit(visit) {
       return { ok: false, error: error.message };
     }
 
+    // Luôn cập nhật cache đối tác kinh doanh cho lượt chi tiêu
+    if (data?.id) {
+      const currentCache = getEcosystemCache('hh_visit_bp_map');
+      currentCache[data.id] = {
+        businessPartnerId: bpIdValid,
+        businessPartnerName: bpName
+      };
+      setEcosystemCache('hh_visit_bp_map', currentCache);
+
+      if (usedVisitMetaFallback) {
+        try {
+          const userRes = await supabase.auth.getUser();
+          await supabase.from('audit_logs').insert({
+            action: 'VISIT_ECOSYSTEM_META',
+            entity: 'VISIT',
+            payload: {
+              visit_id: data.id,
+              customer_id: data.customer_id,
+              business_partner_id: bpIdValid,
+              business_partner_name: bpName
+            },
+            actor: userRes?.data?.user?.id || null
+          });
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     return {
       ok: true,
       data: {
@@ -1409,10 +1676,12 @@ export async function apiAddVisit(visit) {
         amount: Number(data.amount || 0),
         note: data.note,
         occurredAt: data.occurred_at,
-        paymentStatus: data.payment_status || 'paid',
-        treatmentStep: data.treatment_step || null,
-        serviceCode: data.service_code || null,
-        serviceName: data.service_name || null,
+        paymentStatus: data.payment_status || visit.paymentStatus || 'paid',
+        treatmentStep: data.treatment_step || visit.treatmentStep || visit.step || null,
+        serviceCode: data.service_code || visit.serviceCode || null,
+        serviceName: data.service_name || visit.serviceName || visit.package || null,
+        businessPartnerId: data.business_partner_id || bpIdValid,
+        businessPartnerName: data.business_partner_name || bpName,
         createdAt: data.created_at
       }
     };
@@ -1445,23 +1714,194 @@ export async function apiDeleteCustomer(customerId) {
 }
 
 // ----------------------------------------------------------------------------
-// 6. QUẢN LÝ GÓI DỊCH VỤ (SERVICES)
+// 6. QUẢN LÝ ĐỐI TÁC KINH DOANH (BUSINESS PARTNERS) & GÓI DỊCH VỤ (SERVICES)
 // ----------------------------------------------------------------------------
+export async function apiSaveBusinessPartner(bp) {
+  try {
+    const isEdit = isUuid(bp.id);
+    const id = isEdit ? bp.id : generateUuid();
+    const code = String(bp.code || generateBusinessPartnerCode(bp.name)).trim().toUpperCase();
+    const isDefault =
+      id === DEFAULT_BUSINESS_PARTNER_ID ||
+      code === DEFAULT_BUSINESS_PARTNER_CODE ||
+      Boolean(bp.isDefault);
+
+    const record = {
+      id,
+      code,
+      name: String(bp.name || '').trim(),
+      category: bp.category || 'Khác',
+      phone: bp.phone ? String(bp.phone).trim() : null,
+      address: bp.address ? String(bp.address).trim() : null,
+      description: bp.description ? String(bp.description).trim() : null,
+      active: bp.active !== false,
+      is_default: isDefault
+    };
+
+    if (!record.name) {
+      return { ok: false, error: 'Tên Đối tác Kinh doanh không được để trống.' };
+    }
+
+    const { data, error } = await supabase
+      .from('business_partners')
+      .upsert(record)
+      .select()
+      .single();
+
+    if (!error && data) {
+      const mapped = mapBusinessPartnerRow(data);
+      const cache = getEcosystemCache('hh_business_partners');
+      cache[mapped.id] = mapped;
+      setEcosystemCache('hh_business_partners', cache);
+      return { ok: true, data: mapped };
+    }
+
+    if (error && isMissingTableOrColumnError(error)) {
+      // Fallback khi chưa chạy migration 017 trên Supabase SQL Editor
+      const { data: roleFromDb } = await safeRpc('my_role');
+      if (roleFromDb && roleFromDb !== 'admin') {
+        return { ok: false, error: 'Chỉ Quản trị viên (Admin) mới có quyền thêm/sửa Đối tác Kinh doanh.' };
+      }
+
+      const fallbackMapped = mapBusinessPartnerRow({
+        ...record,
+        created_at: bp.createdAt || new Date().toISOString()
+      });
+
+      const cache = getEcosystemCache('hh_business_partners');
+      cache[fallbackMapped.id] = fallbackMapped;
+      setEcosystemCache('hh_business_partners', cache);
+
+      try {
+        const userRes = await supabase.auth.getUser();
+        await supabase.from('audit_logs').insert({
+          action: 'BUSINESS_PARTNER_SAVED',
+          entity: 'BUSINESS_PARTNER',
+          payload: record,
+          actor: userRes?.data?.user?.id || null
+        });
+      } catch {
+        // ignore
+      }
+
+      return { ok: true, data: fallbackMapped };
+    }
+
+    if (error) {
+      console.error('[apiSaveBusinessPartner error]:', error);
+      return { ok: false, error: error.message };
+    }
+
+    return { ok: false, error: 'Không thể lưu Đối tác Kinh doanh.' };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Lỗi khi lưu Đối tác Kinh doanh.' };
+  }
+}
+
+export async function apiDeleteBusinessPartner(bpId) {
+  try {
+    if (!isUuid(bpId)) return { ok: false, error: 'ID Đối tác Kinh doanh không hợp lệ.' };
+    if (bpId === DEFAULT_BUSINESS_PARTNER_ID) {
+      return { ok: false, error: 'Không thể xóa Đối tác Kinh doanh mặc định (Nha Khoa Toàn Mỹ).' };
+    }
+
+    const { error } = await supabase.from('business_partners').delete().eq('id', bpId);
+    if (error && !isMissingTableOrColumnError(error)) {
+      return { ok: false, error: error.message };
+    }
+
+    const cache = getEcosystemCache('hh_business_partners');
+    if (cache[bpId]) {
+      cache[bpId] = { ...cache[bpId], deleted: true };
+      setEcosystemCache('hh_business_partners', cache);
+    }
+
+    if (error && isMissingTableOrColumnError(error)) {
+      try {
+        const userRes = await supabase.auth.getUser();
+        await supabase.from('audit_logs').insert({
+          action: 'BUSINESS_PARTNER_DELETED',
+          entity: 'BUSINESS_PARTNER',
+          payload: { id: bpId },
+          actor: userRes?.data?.user?.id || null
+        });
+      } catch {
+        // ignore
+      }
+    }
+
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Không thể xóa Đối tác Kinh doanh.' };
+  }
+}
+
 export async function apiSaveService(service) {
   try {
     const isEdit = isUuid(service.id);
+    const bpIdValid = isUuid(service.businessPartnerId)
+      ? service.businessPartnerId
+      : DEFAULT_BUSINESS_PARTNER_ID;
+
     const record = {
       ...(isEdit ? { id: service.id } : { id: generateUuid() }),
       code: service.code || `S-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
       name: service.name,
       default_price: Number(service.defaultPrice || 0),
+      description: service.description || null,
+      business_partner_id: bpIdValid,
       active: service.active !== false
     };
-    const { data, error } = await supabase.from('services').upsert(record).select().single();
+
+    let { data, error } = await supabase.from('services').upsert(record).select().single();
+    let usedMetaFallback = false;
+
+    if (error && isMissingTableOrColumnError(error)) {
+      usedMetaFallback = true;
+      const legacyRecord = {
+        id: record.id,
+        code: record.code,
+        name: record.name,
+        default_price: record.default_price,
+        active: record.active
+      };
+      const retryRes = await supabase.from('services').upsert(legacyRecord).select().single();
+      data = retryRes.data;
+      error = retryRes.error;
+    }
+
     if (error) {
       console.error('[apiSaveService error]:', error);
       return { ok: false, error: error.message };
     }
+
+    if (data?.id) {
+      const sCache = getEcosystemCache('hh_service_bp_map');
+      sCache[data.id] = {
+        businessPartnerId: bpIdValid,
+        description: service.description || ''
+      };
+      setEcosystemCache('hh_service_bp_map', sCache);
+
+      if (usedMetaFallback) {
+        try {
+          const userRes = await supabase.auth.getUser();
+          await supabase.from('audit_logs').insert({
+            action: 'SERVICE_ECOSYSTEM_META',
+            entity: 'SERVICE',
+            payload: {
+              service_id: data.id,
+              business_partner_id: bpIdValid,
+              description: service.description || ''
+            },
+            actor: userRes?.data?.user?.id || null
+          });
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     return {
       ok: true,
       data: {
@@ -1469,6 +1909,9 @@ export async function apiSaveService(service) {
         code: data.code,
         name: data.name,
         defaultPrice: Number(data.default_price || 0),
+        description: data.description ?? service.description ?? '',
+        businessPartnerId: data.business_partner_id || bpIdValid,
+        businessPartnerName: service.businessPartnerName || '',
         active: data.active
       }
     };

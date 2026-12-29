@@ -8,17 +8,19 @@
  */
 
 export const CAN = {
-  viewSystemRevenue: ['admin', 'accountant'],
-  viewProfit:        ['admin', 'accountant'],
-  viewOtherPartners: ['admin', 'accountant'],
-  manageCustomers:   ['admin', 'frontdesk'],
-  recordVisit:       ['admin', 'frontdesk'],
-  managePartners:    ['admin'],
-  manageServices:    ['admin'],
-  settleMonth:       ['admin', 'accountant'],
-  exportCsv:         ['admin', 'accountant', 'partner'],
-  viewAudit:         ['admin', 'accountant'],
-  manageAccounts:    ['admin']
+  viewSystemRevenue:      ['admin', 'accountant'],
+  viewProfit:             ['admin', 'accountant'],
+  viewOtherPartners:      ['admin', 'accountant'],
+  viewBusinessPartners:   ['admin', 'accountant', 'frontdesk'],
+  manageBusinessPartners: ['admin'],
+  manageCustomers:        ['admin', 'frontdesk'],
+  recordVisit:            ['admin', 'frontdesk'],
+  managePartners:         ['admin'],
+  manageServices:         ['admin'],
+  settleMonth:            ['admin', 'accountant'],
+  exportCsv:              ['admin', 'accountant', 'partner'],
+  viewAudit:              ['admin', 'accountant'],
+  manageAccounts:         ['admin']
 };
 
 /**

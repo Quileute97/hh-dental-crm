@@ -3,6 +3,7 @@
  * Hỗ trợ tiền tố Byte Order Mark (BOM) UTF-8 (\uFEFF) để Microsoft Excel hiển thị tiếng Việt có dấu chuẩn 100%.
  */
 import { calculateCustomerCredit } from './commissionEngine';
+import { getCustomerVipInfo, DEFAULT_BUSINESS_PARTNER_NAME } from '../utils/ecosystem';
 
 /**
  * 3.6 Xuất CSV đối soát tháng chuẩn theo đặc tả Plan v5:
@@ -63,16 +64,17 @@ export function exportCustomersToCSV(customers, visits, partners) {
   });
 
   const headers = [
-    'Mã khách hàng',
+    'Mã ID khách hàng đồng nhất',
     'Họ và tên',
     'Số điện thoại',
-    'Chủ sở hữu (CTV)',
-    'Mã CTV',
+    'Hạng Đặc Quyền VIP',
+    'Chủ sở hữu (CTV ban đầu)',
+    'Mã REF CTV',
     'Khách giới thiệu (Cấp cha)',
-    'Độ sâu (Depth)',
-    'Dịch vụ điều trị',
-    'Doanh thu trọn đời (VNĐ)',
-    'Credit tích lũy (VNĐ)',
+    'Độ sâu chuỗi (Depth)',
+    'Gói dịch vụ gần nhất',
+    'Tổng chi tiêu tích lũy (VNĐ)',
+    'Credit giới thiệu (VNĐ)',
     'Trạng thái',
     'Ngày đăng ký'
   ];
@@ -81,12 +83,14 @@ export function exportCustomersToCSV(customers, visits, partners) {
     const owner = partnerMap.get(cust.ownerPartnerId);
     const parentCust = cust.referrerCustomerId ? customerMap.get(cust.referrerCustomerId) : null;
     const totalRev = revenueMap.get(cust.id) || 0;
+    const vip = getCustomerVipInfo(totalRev);
     const credit = calculateCustomerCredit(customers, cust.id);
 
     return [
       `"${cust.code || cust.id}"`,
       `"${cust.name || ''}"`,
       `"${cust.phone || ''}"`,
+      `"VIP ${vip.name}"`,
       `"${owner?.name || 'N/A'}"`,
       `"${owner?.code || ''}"`,
       `"${parentCust ? `${parentCust.name} (${parentCust.code})` : 'Trực tiếp'}"`,
@@ -104,26 +108,30 @@ export function exportCustomersToCSV(customers, visits, partners) {
 }
 
 /**
- * Xuất danh sách lượt khám, bao gồm Bước điều trị và Trạng thái thanh toán lâm sàng
+ * Xuất danh sách lượt chi tiêu / sử dụng dịch vụ trên toàn Hệ sinh thái Đối tác Kinh doanh
  */
-export function exportVisitsToCSV(visits, customers = []) {
+export function exportVisitsToCSV(visits, customers = [], businessPartners = []) {
   const customerMap = new Map(customers.map(c => [c.id, c]));
+  const bpMap = new Map((businessPartners || []).map(bp => [bp.id, bp]));
 
   const headers = [
-    'Mã lượt khám',
-    'Mã khách hàng',
+    'Mã giao dịch',
+    'Mã ID khách hàng',
     'Tên khách hàng',
     'Số điện thoại',
+    'Đối tác Kinh doanh',
     'Gói dịch vụ',
-    'Bước điều trị',
-    'Số tiền (VNĐ)',
+    'Nội dung thực hiện (Step)',
+    'Số tiền chi tiêu (VNĐ)',
     'Trạng thái thanh toán',
-    'Thời gian điều trị',
+    'Thời gian',
     'Ghi chú'
   ];
 
   const rows = visits.map(v => {
     const cust = customerMap.get(v.customerId);
+    const bp = v.businessPartnerId ? bpMap.get(v.businessPartnerId) : null;
+    const bpName = v.businessPartnerName || bp?.name || DEFAULT_BUSINESS_PARTNER_NAME;
     const paymentLabel = v.paymentStatus === 'pending'
       ? 'Chưa thanh toán (Ghi nợ)'
       : v.paymentStatus === 'partial'
@@ -135,8 +143,9 @@ export function exportVisitsToCSV(visits, customers = []) {
       `"${cust?.code || v.customerId || ''}"`,
       `"${cust?.name || ''}"`,
       `"${cust?.phone || ''}"`,
+      `"${bpName}"`,
       `"${v.serviceName || cust?.treatment || ''}"`,
-      `"${v.treatmentStep || 'Điều trị'}"`,
+      `"${v.treatmentStep || 'Dịch vụ'}"`,
       v.amount || 0,
       `"${paymentLabel}"`,
       `"${v.occurredAt ? new Date(v.occurredAt).toLocaleString('vi-VN') : ''}"`,
@@ -145,7 +154,7 @@ export function exportVisitsToCSV(visits, customers = []) {
   });
 
   const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
-  downloadCsvWithBOM(csvContent, `Danh_Sach_Luot_Kham_Lam_Sang_${formatDateForFile(new Date())}.csv`);
+  downloadCsvWithBOM(csvContent, `Lich_Su_Chi_Tieu_He_Sinh_Thai_${formatDateForFile(new Date())}.csv`);
 }
 
 /**
