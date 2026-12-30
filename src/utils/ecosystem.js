@@ -317,109 +317,225 @@ export function getVoucherCodeFromSearch(searchStr = '') {
 }
 
 // ============================================================================
-// 3. HỆ THỐNG TÍCH LŨY CHI TIÊU & ĐẶC QUYỀN VIP 4 HẠNG
-//    - Đồng (BRONZE):     < 5.000.000 ₫
-//    - Bạc (SILVER):      5.000.000 ₫ -> < 10.000.000 ₫
-//    - Vàng (GOLD):       10.000.000 ₫ -> 100.000.000 ₫
-//    - Kim Cương (DIAMOND): > 100.000.000 ₫
+// 3. HỆ THỐNG TÍCH LŨY CHI TIÊU & ĐẶC QUYỀN THÀNH VIÊN 5 CẤP BẬC
+//    Tương ứng 1-1 với 5 màu Thẻ Thành viên / Voucher (1Human.at):
+//    1. Classic   (< 5.000.000 ₫)                  -> Màu thẻ: ivory (Ivory Classic)
+//    2. Gold      (5.000.000 ₫ -> < 10.000.000 ₫)  -> Màu thẻ: gold (Luxury Gold)
+//    3. Platinum  (10.000.000 ₫ -> 100.000.000 ₫)  -> Màu thẻ: white (Platinum White)
+//    4. Signature (> 100.000.000 ₫ -> 1 tỷ ₫)      -> Màu thẻ: terracotta (Signature Coral)
+//    5. Infinite  (> 1.000.000.000 ₫ - > 1 tỷ ₫)   -> Màu thẻ: dark (Obsidian Infinite)
 // ============================================================================
 
 export const VIP_TIERS = [
   {
-    id: 'BRONZE',
-    name: 'Đồng',
-    fullName: 'Đặc Quyền VIP Đồng',
+    id: 'CLASSIC',
+    rank: 1,
+    name: 'Classic',
+    fullName: 'Hạng Thành Viên Classic',
+    shortRule: '< 5 triệu',
+    cardTheme: 'ivory',
+    cardThemeLabel: 'Ivory Classic',
+    swatchClass: 'bg-[#F7F5F0] text-slate-900 border border-stone-300',
+    dotClass: 'bg-[#FF5722]',
     minSpend: 0,
     maxSpendExclusive: 5000000,
-    badgeClass: 'bg-orange-50 text-orange-800 border-orange-300',
-    cardBgClass: 'from-orange-50 to-amber-50/50 border-orange-200',
-    progressBarClass: 'bg-orange-500',
+    // Nhận diện riêng trên bảng & thẻ khách hàng
+    badgeClass: 'bg-[#F7F5F0] text-slate-800 border-stone-300 shadow-2xs',
+    rowAccentClass: 'border-l-4 border-l-stone-400',
+    avatarClass: 'bg-[#F2EFE9] text-slate-800 ring-1 ring-stone-300',
+    filterCardIdleClass: 'bg-[#FAF8F4] text-slate-800 border-stone-200/90 hover:border-stone-400',
+    filterCardActiveClass: 'bg-[#F3EFE6] text-slate-950 border-stone-800 ring-2 ring-stone-800/15 shadow-sm',
+    memberCardClass: 'bg-[#F7F5F0] text-slate-900 border-stone-300/90',
+    memberCardSubTextClass: 'text-slate-600',
+    cardBgClass: 'from-[#FAF8F4] to-[#F0ECE1] border-stone-300',
+    progressBarClass: 'bg-[#FF5722]',
     discountLabel: 'Tích điểm Hệ sinh thái',
     perks: [
       'Tích lũy doanh số chi tiêu chung trên toàn Hệ sinh thái Toàn Mỹ',
-      'Cấp Mã ID & Thẻ Voucher QR giới thiệu bạn bè nhận Credit dịch vụ',
+      'Sở hữu Thẻ Thành viên Ivory Classic & Voucher QR giới thiệu nhận Credit',
       'Nhắc lịch chăm sóc định kỳ tại tất cả Đối tác Kinh doanh liên kết'
     ]
   },
   {
-    id: 'SILVER',
-    name: 'Bạc',
-    fullName: 'Đặc Quyền VIP Bạc',
+    id: 'GOLD',
+    rank: 2,
+    name: 'Gold',
+    fullName: 'Đặc Quyền Thành Viên Gold',
+    shortRule: '5 – < 10 triệu',
+    cardTheme: 'gold',
+    cardThemeLabel: 'Luxury Gold',
+    swatchClass: 'bg-gradient-to-tr from-[#1C1813] to-[#CFB06C] text-[#F6E3B4] border border-[#CFB06C]/50',
+    dotClass: 'bg-[#CFB06C]',
     minSpend: 5000000,
     maxSpendExclusive: 10000000,
-    badgeClass: 'bg-slate-100 text-slate-800 border-slate-300',
-    cardBgClass: 'from-slate-50 to-slate-100/80 border-slate-300',
-    progressBarClass: 'bg-slate-600',
+    badgeClass: 'bg-gradient-to-r from-[#231E15] to-[#3A301E] text-[#F6E3B4] border-[#CFB06C]/60 shadow-2xs',
+    rowAccentClass: 'border-l-4 border-l-[#C59B27]',
+    avatarClass: 'bg-gradient-to-br from-[#231E15] to-[#4A3B22] text-[#F6E3B4] ring-1 ring-[#CFB06C]',
+    filterCardIdleClass: 'bg-amber-50/60 text-amber-950 border-amber-200 hover:border-amber-400',
+    filterCardActiveClass: 'bg-gradient-to-br from-[#1C1813] via-[#262017] to-[#3A301E] text-[#F6E3B4] border-[#CFB06C] ring-2 ring-[#CFB06C]/30 shadow-md',
+    memberCardClass: 'bg-gradient-to-br from-[#1C1813] via-[#17140F] to-[#292218] text-[#F6E3B4] border-[#CFB06C]/45',
+    memberCardSubTextClass: 'text-[#DEC993]/85',
+    cardBgClass: 'from-amber-50 via-[#FBF5E6] to-amber-100/50 border-[#CFB06C]',
+    progressBarClass: 'bg-gradient-to-r from-[#B88917] to-[#DFB858]',
     discountLabel: 'Ưu đãi Hệ sinh thái 5%',
     perks: [
       'Ưu tiên đặt lịch hẹn nhanh tại Nha Khoa Toàn Mỹ & các Đối tác Kinh doanh',
       'Đặc quyền giảm 5% gói chăm sóc mở rộng tại các đơn vị trong Hệ sinh thái',
-      'Tặng Voucher tri ân nhân dịp sinh nhật thành viên VIP Bạc'
+      'Tặng Voucher tri ân nhân dịp sinh nhật hạng thành viên Gold'
     ]
   },
   {
-    id: 'GOLD',
-    name: 'Vàng',
-    fullName: 'Đặc Quyền VIP Vàng',
+    id: 'PLATINUM',
+    rank: 3,
+    name: 'Platinum',
+    fullName: 'Đặc Quyền Thành Viên Platinum',
+    shortRule: '10 – 100 triệu',
+    cardTheme: 'white',
+    cardThemeLabel: 'Studio Platinum',
+    swatchClass: 'bg-white text-slate-950 border border-teal-400',
+    dotClass: 'bg-[#0D9488]',
     minSpend: 10000000,
     maxSpendInclusive: 100000000,
-    badgeClass: 'bg-amber-100 text-amber-900 border-amber-400',
-    cardBgClass: 'from-amber-50 to-yellow-50/80 border-amber-300',
-    progressBarClass: 'bg-amber-500',
+    badgeClass: 'bg-white text-teal-950 border-teal-400 ring-1 ring-inset ring-teal-500/25 shadow-2xs',
+    rowAccentClass: 'border-l-4 border-l-teal-500',
+    avatarClass: 'bg-white text-teal-900 ring-2 ring-teal-500/45 shadow-2xs',
+    filterCardIdleClass: 'bg-white text-slate-900 border-teal-200 hover:border-teal-400',
+    filterCardActiveClass: 'bg-white text-teal-950 border-teal-600 ring-2 ring-teal-500/25 shadow-md',
+    memberCardClass: 'bg-white text-slate-950 border-teal-300 shadow-sm',
+    memberCardSubTextClass: 'text-slate-600',
+    cardBgClass: 'from-white via-teal-50/40 to-sky-50/50 border-teal-300',
+    progressBarClass: 'bg-gradient-to-r from-teal-500 to-cyan-600',
     discountLabel: 'Ưu đãi Hệ sinh thái 10%',
     perks: [
       'Ưu tiên phục vụ khung giờ Vàng tại toàn bộ Hệ sinh thái (Nha khoa, Salon tóc, Spa...)',
-      'Đặc quyền giảm 10% dịch vụ chéo khi trải nghiệm Đối tác Kinh doanh mới',
+      'Đặc quyền giảm 10% dịch vụ liên kết chéo khi trải nghiệm Đối tác Kinh doanh mới',
       'Tặng 01 gói chăm sóc / bảo dưỡng định kỳ miễn phí mỗi năm'
     ]
   },
   {
-    id: 'DIAMOND',
-    name: 'Kim Cương',
-    fullName: 'Đặc Quyền VIP Kim Cương',
+    id: 'SIGNATURE',
+    rank: 4,
+    name: 'Signature',
+    fullName: 'Đặc Quyền Thành Viên Signature',
+    shortRule: '> 100tr – 1 tỷ',
+    cardTheme: 'terracotta',
+    cardThemeLabel: 'Signature Terracotta',
+    swatchClass: 'bg-gradient-to-tr from-[#E84D2B] to-[#FF6B4A] text-white border border-[#FF6B4A]',
+    dotClass: 'bg-white',
     minSpendExclusive: 100000000,
-    badgeClass: 'bg-cyan-100 text-cyan-950 border-cyan-400 ring-1 ring-cyan-300/60',
-    cardBgClass: 'from-cyan-50 via-sky-50 to-indigo-50/70 border-cyan-300',
-    progressBarClass: 'bg-gradient-to-r from-cyan-500 to-indigo-600',
-    discountLabel: 'Đặc quyền Thượng khách 15%',
+    maxSpendInclusive: 1000000000,
+    badgeClass: 'bg-gradient-to-r from-[#FF6B4A] to-[#E84D2B] text-white border-[#E84D2B] shadow-2xs',
+    rowAccentClass: 'border-l-4 border-l-[#E84D2B]',
+    avatarClass: 'bg-gradient-to-br from-[#FF6B4A] to-[#E84D2B] text-white ring-1 ring-[#E84D2B]/40 shadow-2xs',
+    filterCardIdleClass: 'bg-orange-50/60 text-[#9A2B13] border-orange-200 hover:border-[#E84D2B]',
+    filterCardActiveClass: 'bg-gradient-to-br from-[#FF6B4A] to-[#E84D2B] text-white border-[#E84D2B] ring-2 ring-[#E84D2B]/30 shadow-md',
+    memberCardClass: 'bg-gradient-to-br from-[#FF6B4A] to-[#E84D2B] text-white border-[#E84D2B]',
+    memberCardSubTextClass: 'text-white/85',
+    cardBgClass: 'from-orange-50 via-[#FFF2EE] to-amber-50/50 border-[#FF6B4A]/60',
+    progressBarClass: 'bg-gradient-to-r from-[#FF6B4A] to-[#E84D2B]',
+    discountLabel: 'Đặc quyền Signature 15%',
     perks: [
-      'Đặc quyền Thượng khách Kim Cương cao nhất trên toàn Hệ sinh thái Toàn Mỹ',
-      'Ưu đãi VIP 15% & Chuyên gia trưởng / Bác sĩ trưởng trực tiếp phụ trách',
-      'Tặng bộ Voucher Đặc quyền VIP chia sẻ ưu đãi cao cấp cho gia đình & người thân'
+      'Đặc quyền Signature ưu tiên chuyên gia trưởng / bác sĩ trưởng trực tiếp phụ trách',
+      'Ưu đãi giảm 15% trên toàn chuỗi Đối tác Kinh doanh trong Hệ sinh thái Toàn Mỹ',
+      'Tặng bộ Voucher Signature chia sẻ đặc quyền VIP cho gia đình & đối tác'
+    ]
+  },
+  {
+    id: 'INFINITE',
+    rank: 5,
+    name: 'Infinite',
+    fullName: 'Đặc Quyền Thượng Khách Infinite',
+    shortRule: '> 1 tỷ đồng',
+    cardTheme: 'dark',
+    cardThemeLabel: 'Obsidian Infinite',
+    swatchClass: 'bg-[#16181F] text-amber-300 border border-amber-400/50',
+    dotClass: 'bg-[#F59E0B]',
+    minSpendExclusive: 1000000000,
+    badgeClass: 'bg-gradient-to-r from-[#181A20] via-[#121317] to-[#0A0B0E] text-amber-300 border-amber-400/60 ring-1 ring-amber-400/20 shadow-xs',
+    rowAccentClass: 'border-l-4 border-l-slate-950',
+    avatarClass: 'bg-gradient-to-br from-[#181A20] to-[#0A0B0E] text-amber-400 ring-1 ring-amber-400/70 shadow-xs',
+    filterCardIdleClass: 'bg-slate-900/[0.04] text-slate-900 border-slate-300 hover:border-slate-900',
+    filterCardActiveClass: 'bg-gradient-to-br from-[#181A20] via-[#121317] to-[#0A0B0E] text-white border-amber-400/70 ring-2 ring-slate-900/25 shadow-lg',
+    memberCardClass: 'bg-gradient-to-br from-[#181A20] via-[#121317] to-[#0A0B0E] text-white border-slate-700 shadow-lg',
+    memberCardSubTextClass: 'text-slate-300',
+    cardBgClass: 'from-slate-100 via-slate-50 to-amber-50/40 border-slate-800/40',
+    progressBarClass: 'bg-gradient-to-r from-slate-900 via-slate-800 to-amber-500',
+    discountLabel: 'Thượng khách Infinite 20%',
+    perks: [
+      'Đỉnh cao Thượng khách Infinite (> 1 tỷ ₫) — Phòng dịch vụ Private riêng biệt toàn Hệ sinh thái',
+      'Đặc quyền ưu đãi tối đa 20% & Trợ lý chăm sóc cá nhân (Concierge 1:1) trọn đời',
+      'Đặc quyền cấp Thẻ quà tặng VIP miễn phí thường niên cho người thân trong gia đình'
     ]
   }
 ];
 
 /**
- * Xác định thông tin Hạng Đặc Quyền VIP & Tiến trình nâng hạng từ tổng chi tiêu tích lũy
- * Quy tắc chính xác:
- * - Đồng:      totalSpend < 5.000.000
- * - Bạc:       5.000.000 <= totalSpend < 10.000.000
- * - Vàng:      10.000.000 <= totalSpend <= 100.000.000
- * - Kim Cương: totalSpend > 100.000.000
+ * Tra cứu cấu hình Hạng thành viên theo màu thẻ (ivory | gold | white | terracotta | dark)
+ */
+export function getVipTierByCardTheme(cardTheme = 'ivory') {
+  return VIP_TIERS.find(t => t.cardTheme === cardTheme) || VIP_TIERS[0];
+}
+
+/**
+ * Xác định thông tin Cấp bậc Thành viên & Tiến trình nâng hạng từ tổng chi tiêu tích lũy:
+ * - Classic:   totalSpend < 5.000.000 ₫
+ * - Gold:      5.000.000 ₫ <= totalSpend < 10.000.000 ₫
+ * - Platinum:  10.000.000 ₫ <= totalSpend <= 100.000.000 ₫
+ * - Signature: 100.000.000 ₫ < totalSpend <= 1.000.000.000 ₫
+ * - Infinite:  totalSpend > 1.000.000.000 ₫ (> 1 tỷ đồng)
  */
 export function getCustomerVipInfo(rawTotalSpend = 0) {
   const totalSpend = Math.max(0, Math.round(Number(rawTotalSpend) || 0));
 
-  if (totalSpend > 100000000) {
-    const tier = VIP_TIERS[3]; // DIAMOND
+  // 5. INFINITE (> 1.000.000.000 ₫)
+  if (totalSpend > 1000000000) {
+    const tier = VIP_TIERS[4];
     return {
       ...tier,
       totalSpend,
       nextTier: null,
       amountToNext: 0,
       progressPercent: 100,
-      thresholdRuleText: '> 100.000.000 ₫'
+      thresholdRuleText: 'Trên 1.000.000.000 ₫ (> 1 tỷ đồng)'
     };
   }
 
+  // 4. SIGNATURE (> 100.000.000 ₫ – 1.000.000.000 ₫)
+  if (totalSpend > 100000000) {
+    const tier = VIP_TIERS[3];
+    const nextTier = VIP_TIERS[4]; // INFINITE (> 1 tỷ)
+    const amountToNext = Math.max(
+      1000,
+      1000000000 - totalSpend + (totalSpend === 1000000000 ? 1000 : 0)
+    );
+    const span = 1000000000 - 100000000; // 900tr
+    const progressPercent = Math.min(
+      99,
+      Math.max(1, Math.round(((totalSpend - 100000000) / span) * 100))
+    );
+    return {
+      ...tier,
+      totalSpend,
+      nextTier,
+      amountToNext,
+      progressPercent,
+      thresholdRuleText: 'Trên 100.000.000 ₫ – 1.000.000.000 ₫'
+    };
+  }
+
+  // 3. PLATINUM (10.000.000 ₫ – 100.000.000 ₫)
   if (totalSpend >= 10000000) {
-    const tier = VIP_TIERS[2]; // GOLD (10tr -> 100tr)
-    const nextTier = VIP_TIERS[3]; // DIAMOND (> 100tr)
-    // Để vượt mốc 100.000.000 ₫ (Kim Cương > 100tr), cần > 100tr (tối thiểu 100.000.001 ₫ hoặc hiển thị phần thiếu tới mốc >100tr)
-    const amountToNext = Math.max(1000, 100000000 - totalSpend + (totalSpend === 100000000 ? 1000 : 0));
+    const tier = VIP_TIERS[2];
+    const nextTier = VIP_TIERS[3]; // SIGNATURE (> 100tr)
+    const amountToNext = Math.max(
+      1000,
+      100000000 - totalSpend + (totalSpend === 100000000 ? 1000 : 0)
+    );
     const span = 100000000 - 10000000; // 90tr
-    const progressPercent = Math.min(99, Math.max(0, Math.round(((totalSpend - 10000000) / span) * 100)));
+    const progressPercent = Math.min(
+      99,
+      Math.max(0, Math.round(((totalSpend - 10000000) / span) * 100))
+    );
     return {
       ...tier,
       totalSpend,
@@ -430,12 +546,16 @@ export function getCustomerVipInfo(rawTotalSpend = 0) {
     };
   }
 
+  // 2. GOLD (5.000.000 ₫ – < 10.000.000 ₫)
   if (totalSpend >= 5000000) {
-    const tier = VIP_TIERS[1]; // SILVER (5tr -> < 10tr)
-    const nextTier = VIP_TIERS[2]; // GOLD (>= 10tr)
+    const tier = VIP_TIERS[1];
+    const nextTier = VIP_TIERS[2]; // PLATINUM (>= 10tr)
     const amountToNext = 10000000 - totalSpend;
     const span = 10000000 - 5000000; // 5tr
-    const progressPercent = Math.min(100, Math.max(0, Math.round(((totalSpend - 5000000) / span) * 100)));
+    const progressPercent = Math.min(
+      100,
+      Math.max(0, Math.round(((totalSpend - 5000000) / span) * 100))
+    );
     return {
       ...tier,
       totalSpend,
@@ -446,11 +566,14 @@ export function getCustomerVipInfo(rawTotalSpend = 0) {
     };
   }
 
-  // BRONZE (< 5tr)
+  // 1. CLASSIC (< 5.000.000 ₫)
   const tier = VIP_TIERS[0];
-  const nextTier = VIP_TIERS[1]; // SILVER (>= 5tr)
+  const nextTier = VIP_TIERS[1]; // GOLD (>= 5tr)
   const amountToNext = 5000000 - totalSpend;
-  const progressPercent = Math.min(100, Math.max(0, Math.round((totalSpend / 5000000) * 100)));
+  const progressPercent = Math.min(
+    100,
+    Math.max(0, Math.round((totalSpend / 5000000) * 100))
+  );
   return {
     ...tier,
     totalSpend,

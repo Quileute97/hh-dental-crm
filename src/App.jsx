@@ -1076,6 +1076,7 @@ export default function App() {
             {activeTab === 'business_partners' && (
               <RequirePermission role={role} action="viewBusinessPartners" onBack={() => setActiveTab('dashboard')}>
                 <BusinessPartnersView
+                  selectedMonth={selectedMonth}
                   businessPartners={data.businessPartners || []}
                   services={data.services || []}
                   visits={data.visits || []}
@@ -1083,6 +1084,7 @@ export default function App() {
                   onSaveBusinessPartner={handleSaveBusinessPartner}
                   onDeleteBusinessPartner={handleDeleteBusinessPartner}
                   onOpenManageServicesForPartner={handleOpenServicePackagesForPartner}
+                  showToast={showToast}
                 />
               </RequirePermission>
             )}
@@ -1150,17 +1152,17 @@ export default function App() {
               </RequirePermission>
             )}
 
-            {/* TAB 3: KHÁCH HÀNG & ĐẶC QUYỀN VIP (CUSTOMERS) */}
+            {/* TAB 3: KHÁCH HÀNG & ĐẶC QUYỀN THÀNH VIÊN 5 CẤP (CUSTOMERS) */}
             {activeTab === 'customers' && (
               <div className="space-y-4">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Khách Hàng Hệ Sinh Thái, Mã ID Đồng Nhất &amp; Đặc Quyền VIP
+                    Khách Hàng Hệ Sinh Thái &amp; Thẻ Thành Viên (Classic → Gold → Platinum → Signature → Infinite)
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {role === 'frontdesk'
-                      ? 'Tệp khách hàng chung toàn hệ sinh thái • Tích lũy VIP (Đồng < 5tr, Bạc < 10tr, Vàng ≤ 100tr, Kim Cương > 100tr)'
-                      : `Hoa hồng CTV theo chuỗi KH: F1 (${COMMISSION_POLICY.depth1}%) • F2 (${COMMISSION_POLICY.depth2}%) • F3 (${COMMISSION_POLICY.depth3}%) • F4-Fn (${COMMISSION_POLICY.depth4Plus}%) • Tích lũy VIP liên thông`
+                      ? 'Tệp khách hàng chung • Classic (< 5tr) → Gold (< 10tr) → Platinum (≤ 100tr) → Signature (≤ 1 tỷ) → Infinite (> 1 tỷ)'
+                      : `Hoa hồng CTV theo chuỗi KH: F1 (${COMMISSION_POLICY.depth1}%) • F2 (${COMMISSION_POLICY.depth2}%) • F3 (${COMMISSION_POLICY.depth3}%) • F4-Fn (${COMMISSION_POLICY.depth4Plus}%) • 5 hạng thẻ: Classic → Gold → Platinum → Signature → Infinite`
                     }
                   </p>
                 </div>

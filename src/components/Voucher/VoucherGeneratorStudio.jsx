@@ -33,26 +33,13 @@ import HumanCard from './HumanCard';
 import {
   ensureDefaultBusinessPartner,
   getCustomerVipInfo,
+  VIP_TIERS,
   DEFAULT_BUSINESS_PARTNER_NAME
 } from '../../utils/ecosystem';
 import { getCommissionRatesByCustomerDepth } from '../../services/commissionEngine';
 
 const ONETOUCH_SITE_DOMAIN = 'onetouch-toanmygroup.cloud';
 const ONETOUCH_SITE_ORIGIN = `https://${ONETOUCH_SITE_DOMAIN}`;
-
-function vipTierToCardTheme(vipTierId) {
-  switch (vipTierId) {
-    case 'GOLD':
-      return 'gold';
-    case 'DIAMOND':
-      return 'dark';
-    case 'SILVER':
-      return 'ivory';
-    case 'BRONZE':
-    default:
-      return 'ivory';
-  }
-}
 
 /**
  * Studio Tạo Thẻ Thành Viên / Voucher 4K — Copy nguyên bản 100% UX/UI từ https://onetouch-toanmygroup.cloud/tao-voucher
@@ -165,10 +152,7 @@ export default function VoucherGeneratorStudio({
       setPartnerIdInput(matchedCust.code);
       setVerifiedStep1(true);
       setLoadingLookup(false);
-
-      if (vip.id === 'GOLD' || vip.id === 'DIAMOND') {
-        setSelectedStyle(vipTierToCardTheme(vip.id));
-      }
+      setSelectedStyle(vip.cardTheme || 'ivory');
 
       if (triggerConfetti) {
         try {
@@ -176,7 +160,7 @@ export default function VoucherGeneratorStudio({
         } catch {
           // ignore in headless test
         }
-        showToast(`Đã xác thực Thẻ Thành viên: ${matchedCust.code} (VIP ${vip.name})`);
+        showToast(`Đã xác thực Thẻ Thành viên: ${matchedCust.code} (Hạng ${vip.name})`);
       }
       return true;
     }
@@ -269,8 +253,8 @@ export default function VoucherGeneratorStudio({
     if (initialCustomer) {
       const spend = getCustomerSpend(initialCustomer.id);
       const vip = getCustomerVipInfo(spend);
-      setSelectedStyle(vipTierToCardTheme(vip.id));
-      setVoucherName(`VIP ${vip.name.toUpperCase()} • VOUCHER ĐẶC QUYỀN`);
+      setSelectedStyle(vip.cardTheme || 'ivory');
+      setVoucherName(`${vip.name.toUpperCase()} MEMBER • VOUCHER ĐẶC QUYỀN`);
     }
   }, [initialCustomer?.id, initialPartner?.id]);
 
@@ -464,7 +448,7 @@ export default function VoucherGeneratorStudio({
 
   const cardIdLabel =
     verifiedEntity?.kind === 'customer'
-      ? `VIP ${verifiedEntity.vip?.name?.toUpperCase() || 'MEMBER'} ID`
+      ? `${verifiedEntity.vip?.name?.toUpperCase() || 'CLASSIC'} MEMBER`
       : 'PARTNER ID';
 
   return (
@@ -553,7 +537,7 @@ export default function VoucherGeneratorStudio({
               )}
               <span>
                 {verifiedEntity.kind === 'customer'
-                  ? `THÀNH VIÊN VIP ${verifiedEntity.vip?.name?.toUpperCase()}: ${verifiedEntity.code}`
+                  ? `HẠNG ${verifiedEntity.vip?.name?.toUpperCase()}: ${verifiedEntity.code}`
                   : `MÃ ĐỐI TÁC: ${verifiedEntity.code}`}
               </span>
             </div>
@@ -643,72 +627,37 @@ export default function VoucherGeneratorStudio({
           />
         </div>
 
-        {/* 5 Vòng Tròn Chọn Màu Sắc (Style Swatches) Chuẩn 1Human */}
-        <div className="mt-5 flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => setSelectedStyle('ivory')}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#F7F5F0] text-slate-950 font-black text-[11px] italic flex items-center justify-center transition-all ${
-              selectedStyle === 'ivory'
-                ? 'ring-2 ring-[#FF5722] ring-offset-2 ring-offset-black scale-110 shadow-lg'
-                : 'opacity-80 hover:opacity-100 hover:scale-105'
-            }`}
-            title="Ivory Classic"
-          >
-            1H.
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSelectedStyle('terracotta')}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#E84D2B] text-white font-black text-[11px] italic flex items-center justify-center transition-all ${
-              selectedStyle === 'terracotta'
-                ? 'ring-2 ring-[#FF5722] ring-offset-2 ring-offset-black scale-110 shadow-lg'
-                : 'opacity-80 hover:opacity-100 hover:scale-105'
-            }`}
-            title="Terracotta Orange"
-          >
-            1H.
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSelectedStyle('white')}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-slate-950 font-black text-[11px] italic flex items-center justify-center transition-all ${
-              selectedStyle === 'white'
-                ? 'ring-2 ring-[#FF5722] ring-offset-2 ring-offset-black scale-110 shadow-lg'
-                : 'opacity-80 hover:opacity-100 hover:scale-105'
-            }`}
-            title="Studio White"
-          >
-            1H.
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSelectedStyle('dark')}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#16181F] text-white border border-white/20 font-black text-[11px] italic flex items-center justify-center transition-all ${
-              selectedStyle === 'dark'
-                ? 'ring-2 ring-[#FF5722] ring-offset-2 ring-offset-black scale-110 shadow-lg'
-                : 'opacity-80 hover:opacity-100 hover:scale-105'
-            }`}
-            title="Matte Obsidian"
-          >
-            1H.
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSelectedStyle('gold')}
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-[#1C1813] to-[#CFB06C] text-[#F6E3B4] border border-[#CFB06C]/40 font-black text-[11px] italic flex items-center justify-center transition-all ${
-              selectedStyle === 'gold'
-                ? 'ring-2 ring-[#FF5722] ring-offset-2 ring-offset-black scale-110 shadow-lg'
-                : 'opacity-80 hover:opacity-100 hover:scale-105'
-            }`}
-            title="Luxury Gold"
-          >
-            1H.
-          </button>
+        {/* 5 Màu Thẻ Thành Viên / Voucher tương ứng 1-1: Classic → Gold → Platinum → Signature → Infinite */}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+          {VIP_TIERS.map((tier) => {
+            const isSelected = selectedStyle === tier.cardTheme;
+            return (
+              <button
+                key={tier.id}
+                type="button"
+                onClick={() => setSelectedStyle(tier.cardTheme)}
+                className="group flex flex-col items-center gap-1.5 cursor-pointer focus:outline-none"
+                title={`Màu thẻ hạng ${tier.name} (${tier.shortRule}) — ${tier.cardThemeLabel}`}
+              >
+                <span
+                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full font-black text-[11px] italic flex items-center justify-center transition-all ${tier.swatchClass} ${
+                    isSelected
+                      ? 'ring-2 ring-[#FF5722] ring-offset-2 ring-offset-black scale-110 shadow-lg'
+                      : 'opacity-80 group-hover:opacity-100 group-hover:scale-105'
+                  }`}
+                >
+                  1H.
+                </span>
+                <span
+                  className={`text-[10px] font-bold tracking-wide uppercase transition-colors ${
+                    isSelected ? 'text-[#FF5722]' : 'text-white/60 group-hover:text-white/90'
+                  }`}
+                >
+                  {tier.name}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Chỉ dẫn mã QR thật */}
@@ -808,7 +757,7 @@ export default function VoucherGeneratorStudio({
               {verifiedEntity.kind === 'customer' ? (
                 <span>
                   Thành viên <strong>{verifiedEntity.name}</strong> (<strong>{verifiedEntity.code}</strong>) •{' '}
-                  <strong>VIP {verifiedEntity.vip?.name}</strong> • Khách được mời xếp F{verifiedEntity.nextDepth} (Hoa hồng CTV {verifiedEntity.ctvRate}%)
+                  <strong>Hạng {verifiedEntity.vip?.name}</strong> • Khách được mời xếp F{verifiedEntity.nextDepth} (Hoa hồng CTV {verifiedEntity.ctvRate}%)
                 </span>
               ) : (
                 <span>

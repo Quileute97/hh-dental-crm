@@ -232,9 +232,9 @@ export default function CustomerProfileModal({
                 >
                   {customer.code || customer.id}
                 </span>
-                <span className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full font-bold border ${vipInfo.badgeClass}`}>
-                  <Crown className="w-3 h-3" />
-                  <span>VIP {vipInfo.name}</span>
+                <span className={`inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full font-extrabold border ${vipInfo.badgeClass}`}>
+                  <span className={`w-2 h-2 rounded-full ${vipInfo.dotClass}`} />
+                  <span>{vipInfo.name}</span>
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -274,7 +274,9 @@ export default function CustomerProfileModal({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/80">
               <span className="font-bold flex items-center gap-1.5 text-white">
                 <Crown className="w-4 h-4 text-amber-400" />
-                <span>Thẻ Thành Viên &amp; Voucher Hệ Sinh Thái (Di chuột nghiêng 3D)</span>
+                <span>
+                  Thẻ Thành Viên Hạng {vipInfo.name} — Màu {vipInfo.cardThemeLabel} (Di chuột nghiêng 3D)
+                </span>
               </span>
               {onOpenCustomerVoucher && (
                 <button
@@ -290,13 +292,13 @@ export default function CustomerProfileModal({
 
             <HumanCard
               partnerId={customer.code || customer.id}
-              idLabel={`VIP ${vipInfo.name.toUpperCase()} ID`}
+              idLabel={`${vipInfo.name.toUpperCase()} MEMBER`}
               branchName={(spendByBusiness[0]?.businessPartnerName || DEFAULT_BUSINESS_PARTNER_NAME).toUpperCase()}
-              voucherName={`VIP ${vipInfo.name.toUpperCase()} • ${vipInfo.discountLabel.toUpperCase()}`}
+              voucherName={`${vipInfo.name.toUpperCase()} • ${vipInfo.discountLabel.toUpperCase()}`}
               discount="GIẢM 500.000Đ KHI GIỚI THIỆU BẠN BÈ TRẢI NGHIỆM"
               url={`onetouch-toanmygroup.cloud/dat-lich?ref=${customer.code || customer.id}`}
               qrValue={`https://onetouch-toanmygroup.cloud/dat-lich?ref=${encodeURIComponent(customer.code || customer.id)}`}
-              theme={vipInfo.id === 'GOLD' ? 'gold' : vipInfo.id === 'DIAMOND' ? 'dark' : vipInfo.id === 'SILVER' ? 'ivory' : 'terracotta'}
+              theme={vipInfo.cardTheme || 'ivory'}
               codeType="qr"
             />
           </div>
@@ -327,32 +329,27 @@ export default function CustomerProfileModal({
               </div>
             </div>
 
-            {/* Bậc thang 4 hạng VIP */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            {/* Bậc thang 5 hạng Thành viên: Classic → Gold → Platinum → Signature → Infinite */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
               {VIP_TIERS.map(t => {
                 const isCurrent = t.id === vipInfo.id;
-                const ruleLabel =
-                  t.id === 'BRONZE'
-                    ? '< 5 triệu'
-                    : t.id === 'SILVER'
-                      ? '5 – < 10 triệu'
-                      : t.id === 'GOLD'
-                        ? '10 – 100 triệu'
-                        : '> 100 triệu';
                 return (
                   <div
                     key={t.id}
-                    className={`p-2 rounded-lg border transition-all ${
+                    className={`p-2.5 rounded-lg border transition-all ${
                       isCurrent
-                        ? 'bg-white border-slate-900 shadow-xs ring-1 ring-slate-900/10'
-                        : 'bg-white/50 border-slate-200/80 opacity-75'
+                        ? 'bg-white border-slate-900 shadow-xs ring-1 ring-slate-900/15'
+                        : 'bg-white/60 border-slate-200/80 opacity-80'
                     }`}
                   >
-                    <div className="font-bold text-slate-900 flex items-center justify-between">
-                      <span>VIP {t.name}</span>
-                      {isCurrent && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+                    <div className="font-bold text-slate-900 flex items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 border border-black/15 ${t.swatchClass}`} />
+                        <span>{t.name}</span>
+                      </span>
+                      {isCurrent && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
                     </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">{ruleLabel}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{t.shortRule}</div>
                   </div>
                 );
               })}
@@ -364,11 +361,11 @@ export default function CustomerProfileModal({
                 {vipInfo.nextTier ? (
                   <span className="font-medium text-slate-700">
                     Chi tiêu thêm <strong className="text-sky-800">{formatVND(vipInfo.amountToNext)}</strong> để nâng cấp lên{' '}
-                    <strong>{vipInfo.nextTier.fullName}</strong>
+                    <strong>{vipInfo.nextTier.fullName}</strong> (Thẻ {vipInfo.nextTier.cardThemeLabel})
                   </span>
                 ) : (
-                  <span className="font-bold text-cyan-900">
-                    Đã chinh phục đỉnh cao Đặc Quyền VIP Kim Cương (&gt; 100.000.000 ₫)
+                  <span className="font-bold text-slate-900">
+                    Đã chinh phục đỉnh cao Thượng khách Infinite (&gt; 1.000.000.000 ₫)
                   </span>
                 )}
                 <span className="font-bold text-slate-800">{vipInfo.progressPercent}%</span>

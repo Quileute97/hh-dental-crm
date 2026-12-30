@@ -90,7 +90,7 @@ export function exportCustomersToCSV(customers, visits, partners) {
       `"${cust.code || cust.id}"`,
       `"${cust.name || ''}"`,
       `"${cust.phone || ''}"`,
-      `"VIP ${vip.name}"`,
+      `"${vip.name}"`,
       `"${owner?.name || 'N/A'}"`,
       `"${owner?.code || ''}"`,
       `"${parentCust ? `${parentCust.name} (${parentCust.code})` : 'Trực tiếp'}"`,

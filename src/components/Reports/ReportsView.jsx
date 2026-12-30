@@ -73,7 +73,7 @@ export default function ReportsView({
               </h3>
             </div>
             <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              Xuất tệp khách hàng chung toàn hệ sinh thái: Mã ID đồng nhất, Hạng VIP (Đồng/Bạc/Vàng/Kim Cương), CTV ban đầu, Độ sâu, Tổng chi tiêu.
+              Xuất tệp khách hàng chung toàn hệ sinh thái: Mã ID đồng nhất, Hạng thẻ (Classic/Gold/Platinum/Signature/Infinite), CTV ban đầu, Độ sâu, Tổng chi tiêu.
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">

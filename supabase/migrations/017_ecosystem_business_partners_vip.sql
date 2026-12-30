@@ -6,8 +6,8 @@
 --    - Cho phép thêm Đối tác Kinh doanh mới (VD: Salon tóc Newhair) với gói dịch vụ riêng
 -- 2. Chuẩn hóa Mã ID khách hàng đồng nhất gắn với Mã REF của CTV ban đầu:
 --    - Định dạng: <MÃ_REF_CTV>-KH<SỐ> (VD: REF-N5JY-KH0001)
--- 3. Hàm tính bậc Đặc Quyền VIP theo tổng chi tiêu tích lũy toàn hệ sinh thái:
---    - Đồng (< 5tr), Bạc (5tr - < 10tr), Vàng (10tr - 100tr), Kim Cương (> 100tr)
+-- 3. Hàm tính cấp bậc Đặc Quyền Thành Viên 5 hạng theo tổng chi tiêu tích lũy toàn hệ sinh thái:
+--    - Classic (< 5tr), Gold (5tr - < 10tr), Platinum (10tr - 100tr), Signature (> 100tr - 1 tỷ), Infinite (> 1 tỷ)
 -- ============================================================================
 
 begin;
@@ -149,21 +149,23 @@ set code = tu.partner_code || '-KH' || lpad(tu.next_seq::text, 4, '0')
 from to_update tu
 where c.id = tu.id;
 
--- 6. Hàm xác định hạng Đặc Quyền VIP theo tổng chi tiêu tích lũy toàn hệ sinh thái
---    - Đồng (BRONZE): < 5.000.000 ₫
---    - Bạc (SILVER): 5.000.000 ₫ - < 10.000.000 ₫
---    - Vàng (GOLD): 10.000.000 ₫ - 100.000.000 ₫
---    - Kim Cương (DIAMOND): > 100.000.000 ₫
+-- 6. Hàm xác định cấp bậc Đặc Quyền Thành Viên 5 hạng theo tổng chi tiêu tích lũy toàn hệ sinh thái
+--    - Classic (CLASSIC):     < 5.000.000 ₫
+--    - Gold (GOLD):           5.000.000 ₫ - < 10.000.000 ₫
+--    - Platinum (PLATINUM):   10.000.000 ₫ - 100.000.000 ₫
+--    - Signature (SIGNATURE): > 100.000.000 ₫ - 1.000.000.000 ₫
+--    - Infinite (INFINITE):   > 1.000.000.000 ₫ (> 1 tỷ đồng)
 create or replace function public.customer_vip_tier(p_total_spend bigint)
 returns text
 language sql
 immutable
 as $$
   select case
-    when coalesce(p_total_spend, 0) > 100000000 then 'DIAMOND'
-    when coalesce(p_total_spend, 0) >= 10000000 then 'GOLD'
-    when coalesce(p_total_spend, 0) >= 5000000  then 'SILVER'
-    else 'BRONZE'
+    when coalesce(p_total_spend, 0) > 1000000000 then 'INFINITE'
+    when coalesce(p_total_spend, 0) > 100000000  then 'SIGNATURE'
+    when coalesce(p_total_spend, 0) >= 10000000  then 'PLATINUM'
+    when coalesce(p_total_spend, 0) >= 5000000   then 'GOLD'
+    else 'CLASSIC'
   end;
 $$;
 

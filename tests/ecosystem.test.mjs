@@ -185,25 +185,33 @@ assertEqual(ctv1Row.ownRevenue, 58000000, 'Tổng doanh thu hệ sinh thái củ
 assertEqual(ctv1Row.commission, 3640000, 'Tổng hoa hồng đa đối tác (8%, 6%, 4%, 3%) = 3.640.000 ₫');
 
 // ----------------------------------------------------
-// 4. KIỂM THỬ CHÍNH XÁC 4 HẠNG ĐẶC QUYỀN VIP
-//    Đồng (< 5tr), Bạc (5tr - < 10tr), Vàng (10tr - 100tr), Kim Cương (> 100tr)
+// 4. KIỂM THỬ CHÍNH XÁC 5 CẤP BẬC THÀNH VIÊN & 5 MÀU THẺ VOUCHER
+//    Classic (< 5tr) -> Gold (5tr - < 10tr) -> Platinum (10tr - 100tr)
+//    -> Signature (> 100tr - 1 tỷ) -> Infinite (> 1 tỷ đồng)
 // ----------------------------------------------------
-console.log('\n--- 4. PHÂN BẬC ĐẶC QUYỀN VIP 4 HẠNG (ĐỒNG, BẠC, VÀNG, KIM CƯƠNG) ---');
-assertEqual(getCustomerVipInfo(0).id, 'BRONZE', '0 ₫ -> VIP Đồng (BRONZE)');
-assertEqual(getCustomerVipInfo(4999999).id, 'BRONZE', '4.999.999 ₫ (< 5tr) -> VIP Đồng (BRONZE)');
-assertEqual(getCustomerVipInfo(4000000).amountToNext, 1000000, '4tr cần thêm 1tr để lên VIP Bạc');
+console.log('\n--- 4. PHÂN BẬC 5 HẠNG THÀNH VIÊN & 5 MÀU THẺ (CLASSIC -> INFINITE > 1 TỶ) ---');
+assertEqual(getCustomerVipInfo(0).id, 'CLASSIC', '0 ₫ -> Hạng Classic (CLASSIC)');
+assertEqual(getCustomerVipInfo(0).cardTheme, 'ivory', 'Classic tương ứng màu thẻ ivory');
+assertEqual(getCustomerVipInfo(4999999).id, 'CLASSIC', '4.999.999 ₫ (< 5tr) -> Hạng Classic');
+assertEqual(getCustomerVipInfo(4000000).amountToNext, 1000000, '4tr cần thêm 1tr để lên Hạng Gold');
 
-assertEqual(getCustomerVipInfo(5000000).id, 'SILVER', '5.000.000 ₫ -> VIP Bạc (SILVER)');
-assertEqual(getCustomerVipInfo(9999999).id, 'SILVER', '9.999.999 ₫ (< 10tr) -> VIP Bạc (SILVER)');
-assertEqual(getCustomerVipInfo(7500000).amountToNext, 2500000, '7.5tr cần thêm 2.5tr để lên VIP Vàng');
+assertEqual(getCustomerVipInfo(5000000).id, 'GOLD', '5.000.000 ₫ -> Hạng Gold (GOLD)');
+assertEqual(getCustomerVipInfo(5000000).cardTheme, 'gold', 'Gold tương ứng màu thẻ gold');
+assertEqual(getCustomerVipInfo(9999999).id, 'GOLD', '9.999.999 ₫ (< 10tr) -> Hạng Gold');
+assertEqual(getCustomerVipInfo(7500000).amountToNext, 2500000, '7.5tr cần thêm 2.5tr để lên Hạng Platinum');
 
-assertEqual(getCustomerVipInfo(10000000).id, 'GOLD', '10.000.000 ₫ -> VIP Vàng (GOLD)');
-assertEqual(getCustomerVipInfo(50000000).id, 'GOLD', '50.000.000 ₫ -> VIP Vàng (GOLD)');
-assertEqual(getCustomerVipInfo(100000000).id, 'GOLD', '100.000.000 ₫ (≤ 100tr) -> VIP Vàng (GOLD)');
+assertEqual(getCustomerVipInfo(10000000).id, 'PLATINUM', '10.000.000 ₫ -> Hạng Platinum (PLATINUM)');
+assertEqual(getCustomerVipInfo(10000000).cardTheme, 'white', 'Platinum tương ứng màu thẻ white');
+assertEqual(getCustomerVipInfo(50000000).id, 'PLATINUM', '50.000.000 ₫ -> Hạng Platinum');
+assertEqual(getCustomerVipInfo(100000000).id, 'PLATINUM', '100.000.000 ₫ (≤ 100tr) -> Hạng Platinum');
 
-assertEqual(getCustomerVipInfo(100000001).id, 'DIAMOND', '100.000.001 ₫ (> 100tr) -> VIP Kim Cương (DIAMOND)');
-assertEqual(getCustomerVipInfo(250000000).id, 'DIAMOND', '250.000.000 ₫ -> VIP Kim Cương (DIAMOND)');
-assertEqual(getCustomerVipInfo(250000000).nextTier, null, 'VIP Kim Cương là hạng cao nhất');
+assertEqual(getCustomerVipInfo(100000001).id, 'SIGNATURE', '100.000.001 ₫ (> 100tr) -> Hạng Signature (SIGNATURE)');
+assertEqual(getCustomerVipInfo(250000000).cardTheme, 'terracotta', 'Signature tương ứng màu thẻ terracotta');
+assertEqual(getCustomerVipInfo(1000000000).id, 'SIGNATURE', '1.000.000.000 ₫ (≤ 1 tỷ) -> Hạng Signature');
+
+assertEqual(getCustomerVipInfo(1000000001).id, 'INFINITE', '1.000.000.001 ₫ (> 1 tỷ) -> Hạng Infinite (INFINITE)');
+assertEqual(getCustomerVipInfo(2500000000).cardTheme, 'dark', 'Infinite tương ứng màu thẻ dark (Obsidian)');
+assertEqual(getCustomerVipInfo(2500000000).nextTier, null, 'Hạng Infinite là cấp bậc cao nhất');
 
 // ----------------------------------------------------
 // 5. KIỂM THỬ MA TRẬN QR CODE THUẦN JS CHO THẺ VOUCHER

@@ -233,8 +233,9 @@ export default function AddVisitModal({
                   {customer.code}
                 </span>
               </div>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${currentVip.badgeClass}`}>
-                Hiện tại: VIP {currentVip.name}
+              <span className={`inline-flex items-center gap-1.5 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${currentVip.badgeClass}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${currentVip.dotClass}`} />
+                <span>Hiện tại: {currentVip.name}</span>
               </span>
             </div>
 
@@ -247,7 +248,7 @@ export default function AddVisitModal({
               <div className="p-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-1.5">
                 <Crown className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>
-                  Sau giao dịch này khách nâng cấp lên <strong>Đặc Quyền VIP {projectedVip.name}</strong> ({formatVND(currentTotalRevenue + addedNum)})!
+                  Sau giao dịch này khách nâng cấp lên <strong>{projectedVip.fullName}</strong> — Thẻ màu <strong>{projectedVip.cardThemeLabel}</strong> ({formatVND(currentTotalRevenue + addedNum)})!
                 </span>
               </div>
             )}

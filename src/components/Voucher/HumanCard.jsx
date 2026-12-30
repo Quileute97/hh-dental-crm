@@ -3,12 +3,9 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Globe } from 'lucide-react';
 
 /**
- * Thẻ Human Card / Thẻ Thành Viên & Voucher VIP chuẩn 100% UX/UI từ https://onetouch-toanmygroup.cloud/tao-voucher (1Human.at)
- * - CHỈ HIỂN THỊ MÃ ID ĐỒNG NHẤT (Không hiển thị tên thật trên mặt thẻ để giữ thẩm mỹ tối giản bảo mật)
- * - Tỷ lệ chuẩn ID Card (1.58 : 1)
- * - Typography siêu đậm, tối giản, thanh lịch
- * - Chữ ký mờ chìm 'HH.' lớn ở góc phải
- * - Hiệu ứng nghiêng 3D & ánh sáng lấp lánh (Interactive 3D Tilt & Specular Glare) khi di chuột
+ * Thẻ Human Card / Thẻ Thành Viên & Voucher VIP chuẩn 100% UX/UI 1Human.at
+ * - Gắn đầy đủ data-* attributes để trình kết xuất Vector 4K UHD (3840×2430) vẽ trực tiếp sắc nét tuyệt đối & bo tròn đều cả 4 góc.
+ * - Loại bỏ mx-auto trên node thẻ (đã căn giữa bằng flex wrapper) để không bao giờ bị lệch khung.
  */
 export const HumanCard = forwardRef(({
   partnerId = 'P102',
@@ -25,16 +22,22 @@ export const HumanCard = forwardRef(({
   const displayId = cleanId ? `#${cleanId}` : '#----';
   const displayBranch = (branchName || 'NHA KHOA TOÀN MỸ').toUpperCase();
   const displayVoucher = (voucherName || 'VOUCHER ĐẶC BIỆT').toUpperCase();
-  const displayDiscount = discount || 'GIẢM 500.000Đ';
+  const displayDiscount = (discount || 'GIẢM 500.000Đ').toUpperCase();
   const displayUrl = url || `onetouch-toanmygroup.cloud/dat-lich?ref=${cleanId}`;
+  const resolvedQrValue = qrValue || (displayUrl.startsWith('http') ? displayUrl : `https://${displayUrl}`);
 
-  // Tự động cân chỉnh cỡ chữ ID để cả mã ngắn (P102) lẫn mã KH đồng nhất dài (REF-YRW43C-KH0001) luôn nằm gọn trên 1 dòng
   const idSizeClass =
     cleanId.length > 15
       ? 'text-xl sm:text-3xl md:text-[34px]'
       : cleanId.length > 11
         ? 'text-2xl sm:text-3xl md:text-[40px]'
         : 'text-3xl sm:text-4xl md:text-5xl';
+
+  // Cân chỉnh cỡ chữ link dưới cùng để hiển thị trọn vẹn URL dài không bị cắt "..."
+  const urlSizeClass =
+    displayUrl.length > 48
+      ? 'text-[9.5px] sm:text-[10.5px]'
+      : 'text-[10.5px] sm:text-xs';
 
   // 3D Tilt state
   const [rotateX, setRotateX] = useState(0);
@@ -67,7 +70,7 @@ export const HumanCard = forwardRef(({
     setGlarePosition({ x: 50, y: 50, opacity: 0 });
   };
 
-  // 5 Bảng màu chuẩn 100% theo /tao-voucher (1Human.at)
+  // 5 Bảng màu tương ứng 5 hạng: Classic (ivory) → Gold (gold) → Platinum (white) → Signature (terracotta) → Infinite (dark)
   const themeStyles = {
     ivory: {
       cardBg: 'bg-[#F7F5F0]',
@@ -75,10 +78,10 @@ export const HumanCard = forwardRef(({
       textSecondary: 'text-[#334155]',
       textMuted: 'text-[#64748B]',
       dotColor: 'bg-[#FF5722]',
-      badgeBg: 'bg-black/5 text-[#0F172A] border-black/10',
+      badgeBg: 'bg-black/[0.05] text-[#0F172A] border-black/15',
       watermarkColor: 'text-[#000000]',
       watermarkOpacity: 'opacity-[0.05]',
-      borderColor: 'border-black/[0.08]',
+      borderColor: 'border-black/10',
       barcodeColor: '#0F172A',
       shadow: 'shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)]',
       brandMark: 'text-[#0F172A]',
@@ -91,10 +94,10 @@ export const HumanCard = forwardRef(({
       textSecondary: 'text-white/95',
       textMuted: 'text-white/80',
       dotColor: 'bg-white',
-      badgeBg: 'bg-white/15 text-white border-white/20',
+      badgeBg: 'bg-white/15 text-white border-white/25',
       watermarkColor: 'text-white',
       watermarkOpacity: 'opacity-[0.09]',
-      borderColor: 'border-white/20',
+      borderColor: 'border-white/25',
       barcodeColor: '#FFFFFF',
       shadow: 'shadow-[0_25px_60px_-15px_rgba(232,77,43,0.45)]',
       brandMark: 'text-white',
@@ -107,7 +110,7 @@ export const HumanCard = forwardRef(({
       textSecondary: 'text-[#1E293B]',
       textMuted: 'text-[#64748B]',
       dotColor: 'bg-[#0D9488]',
-      badgeBg: 'bg-teal-500/10 text-teal-900 border-teal-500/20',
+      badgeBg: 'bg-teal-500/10 text-teal-900 border-teal-500/25',
       watermarkColor: 'text-[#000000]',
       watermarkOpacity: 'opacity-[0.04]',
       borderColor: 'border-black/10',
@@ -123,10 +126,10 @@ export const HumanCard = forwardRef(({
       textSecondary: 'text-slate-300',
       textMuted: 'text-slate-400',
       dotColor: 'bg-[#F59E0B]',
-      badgeBg: 'bg-white/10 text-amber-300 border-white/10',
+      badgeBg: 'bg-white/10 text-amber-300 border-white/15',
       watermarkColor: 'text-white',
       watermarkOpacity: 'opacity-[0.05]',
-      borderColor: 'border-white/10',
+      borderColor: 'border-white/15',
       barcodeColor: '#FFFFFF',
       shadow: 'shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)]',
       brandMark: 'text-white',
@@ -139,10 +142,10 @@ export const HumanCard = forwardRef(({
       textSecondary: 'text-[#DEC993]',
       textMuted: 'text-[#A78B55]',
       dotColor: 'bg-[#CFB06C]',
-      badgeBg: 'bg-[#CFB06C]/15 text-[#F6E3B4] border-[#CFB06C]/30',
+      badgeBg: 'bg-[#CFB06C]/15 text-[#F6E3B4] border-[#CFB06C]/35',
       watermarkColor: 'text-[#CFB06C]',
       watermarkOpacity: 'opacity-[0.08]',
-      borderColor: 'border-[#CFB06C]/35',
+      borderColor: 'border-[#CFB06C]/40',
       barcodeColor: '#F6E3B4',
       shadow: 'shadow-[0_25px_60px_-15px_rgba(207,176,108,0.25)]',
       brandMark: 'text-[#F6E3B4]',
@@ -163,7 +166,16 @@ export const HumanCard = forwardRef(({
       <div
         ref={ref}
         id="human-card-node"
-        className={`relative w-full max-w-[540px] aspect-[1.58/1] rounded-[28px] ${current.cardBg} ${current.borderColor} border ${current.shadow} p-5 sm:p-7 flex flex-col justify-between overflow-hidden select-none mx-auto transition-transform duration-150 ease-out`}
+        data-partner-id={cleanId}
+        data-id-label={idLabel}
+        data-branch-name={displayBranch}
+        data-voucher-name={displayVoucher}
+        data-discount={displayDiscount}
+        data-url={displayUrl}
+        data-qr-value={resolvedQrValue}
+        data-theme={theme}
+        data-code-type={codeType}
+        className={`relative w-full max-w-[540px] aspect-[1.58/1] rounded-[28px] ${current.cardBg} ${current.borderColor} border ${current.shadow} p-5 sm:p-7 flex flex-col justify-between overflow-hidden select-none transition-transform duration-150 ease-out`}
         style={{
           boxSizing: 'border-box',
           transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
@@ -172,7 +184,7 @@ export const HumanCard = forwardRef(({
       >
         {/* ===================== ÁNH SÁNG LƯỚT 3D (SPECULAR GLARE) ===================== */}
         <div
-          className="absolute inset-0 pointer-events-none transition-opacity duration-300 z-30"
+          className="absolute inset-0 pointer-events-none transition-opacity duration-300 z-30 rounded-[28px]"
           style={{
             background: `radial-gradient(circle at ${glarePosition.x}% ${glarePosition.y}%, rgba(255, 255, 255, ${glarePosition.opacity}), transparent 60%)`,
           }}
@@ -180,7 +192,7 @@ export const HumanCard = forwardRef(({
 
         {/* ===================== CHỮ KÝ IN CHÌM WATERMARK HH. ===================== */}
         <div
-          className={`absolute -right-2 top-1/2 -translate-y-1/2 pointer-events-none select-none font-black text-[130px] sm:text-[170px] tracking-tighter leading-none z-0 font-sans ${current.watermarkColor} ${current.watermarkOpacity} italic`}
+          className={`absolute -right-2 top-1/2 -translate-y-1/2 pointer-events-none select-none font-extrabold text-[130px] sm:text-[170px] tracking-tighter leading-none z-0 font-sans ${current.watermarkColor} ${current.watermarkOpacity} italic`}
           style={{
             transform: 'translateY(-48%) rotate(-2deg)',
           }}
@@ -191,7 +203,7 @@ export const HumanCard = forwardRef(({
         {/* ===================== HÀNG TRÊN: BRAND MARK & PARTNER/MEMBER ID ===================== */}
         <div className="relative z-10 flex items-start justify-between gap-2">
           <div className="flex items-center shrink-0">
-            <span className={`font-black tracking-tighter text-2xl sm:text-3xl font-sans italic ${current.brandMark}`}>
+            <span className={`font-extrabold tracking-tighter text-2xl sm:text-3xl font-sans italic ${current.brandMark}`}>
               HH
             </span>
             <span className={`w-2.5 h-2.5 rounded-full ml-0.5 mt-2 ${current.dotColor} shrink-0`} />
@@ -207,7 +219,7 @@ export const HumanCard = forwardRef(({
         {/* ===================== PHẦN GIỮA: MÃ ID ĐỒNG NHẤT & THƯƠNG HIỆU HỆ SINH THÁI ===================== */}
         <div className="relative z-10 my-auto py-1.5">
           <h1
-            className={`font-black ${idSizeClass} tracking-tight leading-none uppercase truncate font-mono ${current.textPrimary}`}
+            className={`font-extrabold ${idSizeClass} tracking-tight leading-none uppercase truncate font-mono ${current.textPrimary}`}
             style={{ letterSpacing: '-0.02em' }}
           >
             {cleanId}
@@ -223,17 +235,17 @@ export const HumanCard = forwardRef(({
               {displayVoucher}
             </span>
 
-            <span className={`font-mono text-[11px] sm:text-xs font-semibold tracking-tight truncate max-w-full ${current.textPrimary}`}>
+            <span className={`font-mono text-[11px] sm:text-xs font-bold tracking-tight truncate max-w-full ${current.textPrimary}`}>
               {displayDiscount}
             </span>
           </div>
         </div>
 
         {/* ===================== HÀNG DƯỚI: LINK ĐẶT LỊCH & MÃ QR / BARCODE ===================== */}
-        <div className="relative z-10 flex items-end justify-between pt-1 gap-2">
-          <div className="flex items-center gap-2 max-w-[68%] min-w-0">
+        <div className="relative z-10 flex items-end justify-between pt-1 gap-3">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 pb-0.5">
             <Globe className={`w-4 h-4 shrink-0 ${current.textPrimary}`} />
-            <span className={`font-mono text-[10.5px] sm:text-xs tracking-tight truncate ${current.textSecondary}`}>
+            <span className={`font-mono ${urlSizeClass} tracking-tight whitespace-nowrap overflow-hidden text-ellipsis ${current.textSecondary}`}>
               {displayUrl}
             </span>
           </div>
@@ -242,12 +254,12 @@ export const HumanCard = forwardRef(({
             {codeType === 'barcode' ? (
               <div className="flex flex-col items-end">
                 <svg
-                  width="70"
-                  height="32"
+                  width="78"
+                  height="36"
                   viewBox="0 0 70 32"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
-                  className="opacity-90"
+                  className="opacity-95"
                 >
                   <rect x="0" y="0" width="2.5" height="32" fill={current.barcodeColor} />
                   <rect x="4.5" y="0" width="1.2" height="32" fill={current.barcodeColor} />
@@ -269,10 +281,10 @@ export const HumanCard = forwardRef(({
                 </svg>
               </div>
             ) : (
-              <div className={`p-1 rounded-xl ${current.qrBg} shadow-sm border border-black/10 flex items-center justify-center`}>
+              <div className={`p-1.5 rounded-2xl ${current.qrBg} shadow-md border border-black/10 flex items-center justify-center`}>
                 <QRCodeSVG
-                  value={qrValue || (displayUrl.startsWith('http') ? displayUrl : `https://${displayUrl}`)}
-                  size={56}
+                  value={resolvedQrValue}
+                  size={66}
                   level="M"
                   fgColor={current.qrFg}
                   bgColor="transparent"

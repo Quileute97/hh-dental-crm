@@ -541,8 +541,9 @@ export default function CustomerModal({
             </div>
 
             <div className="flex items-center gap-1.5 self-start sm:self-center">
-              <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${previewVip.badgeClass}`}>
-                VIP {previewVip.name}
+              <span className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-full border ${previewVip.badgeClass}`}>
+                <span className={`w-2 h-2 rounded-full ${previewVip.dotClass}`} />
+                <span>Hạng {previewVip.name}</span>
               </span>
             </div>
           </div>
@@ -961,7 +962,7 @@ export default function CustomerModal({
                   <span>
                     Hiển thị: <strong className="text-emerald-700">{formatVND(previewInitialSpend)}</strong>
                   </span>
-                  <span className="text-sky-700 font-semibold">Hạng khởi điểm: VIP {previewVip.name}</span>
+                  <span className="text-sky-700 font-semibold">Hạng khởi điểm: {previewVip.name}</span>
                 </p>
               </div>
             </div>
