@@ -9,6 +9,7 @@ import { Globe } from 'lucide-react';
  */
 export const HumanCard = forwardRef(({
   partnerId = 'P102',
+  holderName = '',
   idLabel = 'PARTNER ID',
   branchName = 'NHA KHOA TOÀN MỸ',
   voucherName = 'VOUCHER KHÁM 0Đ',
@@ -20,18 +21,21 @@ export const HumanCard = forwardRef(({
 }, ref) => {
   const cleanId = (partnerId || 'P102').trim().toUpperCase();
   const displayId = cleanId ? `#${cleanId}` : '#----';
+  const displayHolderName = String(holderName || cleanId).trim().toLocaleUpperCase('vi-VN');
   const displayBranch = (branchName || 'NHA KHOA TOÀN MỸ').toUpperCase();
   const displayVoucher = (voucherName || 'VOUCHER ĐẶC BIỆT').toUpperCase();
   const displayDiscount = (discount || 'GIẢM 500.000Đ').toUpperCase();
   const displayUrl = url || `onetouch-toanmygroup.cloud/dat-lich?ref=${cleanId}`;
   const resolvedQrValue = qrValue || (displayUrl.startsWith('http') ? displayUrl : `https://${displayUrl}`);
 
-  const idSizeClass =
-    cleanId.length > 15
-      ? 'text-xl sm:text-3xl md:text-[34px]'
-      : cleanId.length > 11
-        ? 'text-2xl sm:text-3xl md:text-[40px]'
-        : 'text-3xl sm:text-4xl md:text-5xl';
+  const heroNameSizeClass =
+    displayHolderName.length > 24
+      ? 'text-base sm:text-xl md:text-[25px]'
+      : displayHolderName.length > 18
+        ? 'text-lg sm:text-2xl md:text-[30px]'
+        : displayHolderName.length > 13
+          ? 'text-xl sm:text-3xl md:text-[36px]'
+          : 'text-2xl sm:text-4xl md:text-[42px]';
 
   // Cân chỉnh cỡ chữ link dưới cùng để hiển thị trọn vẹn URL dài không bị cắt "..."
   const urlSizeClass =
@@ -167,6 +171,7 @@ export const HumanCard = forwardRef(({
         ref={ref}
         id="human-card-node"
         data-partner-id={cleanId}
+        data-holder-name={displayHolderName}
         data-id-label={idLabel}
         data-branch-name={displayBranch}
         data-voucher-name={displayVoucher}
@@ -216,13 +221,14 @@ export const HumanCard = forwardRef(({
           </div>
         </div>
 
-        {/* ===================== PHẦN GIỮA: MÃ ID ĐỒNG NHẤT & THƯƠNG HIỆU HỆ SINH THÁI ===================== */}
+        {/* ===================== PHẦN GIỮA: TÊN KHÁCH HÀNG IN HOA & THƯƠNG HIỆU HỆ SINH THÁI ===================== */}
         <div className="relative z-10 my-auto py-1.5">
           <h1
-            className={`font-extrabold ${idSizeClass} tracking-tight leading-none uppercase truncate font-mono ${current.textPrimary}`}
-            style={{ letterSpacing: '-0.02em' }}
+            className={`font-extrabold ${heroNameSizeClass} tracking-tight leading-[1.2] py-0.5 uppercase truncate font-sans ${current.textPrimary}`}
+            style={{ letterSpacing: '-0.015em' }}
+            title={displayHolderName}
           >
-            {cleanId}
+            {displayHolderName}
           </h1>
 
           <div className={`mt-2 font-mono text-[11px] sm:text-[12.5px] tracking-wide flex items-center gap-1.5 ${current.textSecondary}`}>

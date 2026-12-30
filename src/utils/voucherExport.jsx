@@ -245,6 +245,7 @@ async function ensureCardFontsLoaded() {
     await Promise.race([
       Promise.all([
         document.fonts.load('italic 800 120px "Plus Jakarta Sans"'),
+        document.fonts.load('800 240px "Plus Jakarta Sans"'),
         document.fonts.load('700 80px "Plus Jakarta Sans"'),
         document.fonts.load('800 200px "JetBrains Mono"'),
         document.fonts.load('700 80px "JetBrains Mono"'),
@@ -352,19 +353,20 @@ function renderCardTo4KCanvas(meta, targetWidth = 3840) {
     Math.round(8 * S)
   );
 
-  // 5. Trung tâm thẻ: MÃ ID ĐỒNG NHẤT cỡ lớn
+  // 5. Trung tâm thẻ: TÊN KHÁCH HÀNG IN HOA cỡ lớn (Mã #REF giữ nguyên ở Header góc phải)
   const maxHeroWidth = W - P * 2;
+  const heroTitle = String(meta.holderName || meta.cleanId).trim().toLocaleUpperCase('vi-VN');
   fitFontSize(
     ctx,
-    meta.cleanId,
+    heroTitle,
     maxHeroWidth,
-    Math.round(315 * S),
-    Math.round(160 * S),
-    `800 {SIZE}px ${monoStack}`
+    Math.round(272 * S),
+    Math.round(124 * S),
+    `800 {SIZE}px ${sansStack}`
   );
   ctx.fillStyle = theme.textPrimary;
-  const heroY = Math.round(1075 * S);
-  ctx.fillText(meta.cleanId, P, heroY);
+  const heroY = Math.round(1065 * S);
+  ctx.fillText(heroTitle, P, heroY);
 
   // Dòng "Human at <DISPLAY_BRANCH>"
   const branchY = Math.round(1245 * S);
@@ -528,9 +530,11 @@ function renderCardTo4KCanvas(meta, targetWidth = 3840) {
 function extractCardMetadataFromNode(node) {
   const ds = node?.dataset || {};
   const cleanId = String(ds.partnerId || 'REF-N5JY').trim().toUpperCase();
+  const holderName = String(ds.holderName || cleanId).trim().toLocaleUpperCase('vi-VN');
   const displayUrl = ds.url || `onetouch-toanmygroup.cloud/dat-lich?ref=${cleanId}`;
   return {
     cleanId,
+    holderName,
     idLabel: ds.idLabel || 'PARTNER ID',
     branchName: String(ds.branchName || 'NHA KHOA TOÀN MỸ').toUpperCase(),
     voucherName: String(ds.voucherName || 'VOUCHER KHÁM 0Đ').toUpperCase(),

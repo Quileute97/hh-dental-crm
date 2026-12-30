@@ -365,37 +365,39 @@ export default function CustomerList({
                         HH.
                       </div>
 
-                      {/* Hàng trên: Brand mark + Hạng thành viên */}
+                      {/* Hàng trên: Brand mark bên trái + Hạng & Mã #REF bên phải Header */}
                       <div className="relative z-10 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <span className="font-black italic text-lg tracking-tighter">HH</span>
                           <span className={`w-2 h-2 rounded-full ${vip.dotClass}`} />
-                          <span className="font-mono text-[11px] font-bold opacity-85 truncate">
+                        </div>
+
+                        <div className="flex items-center gap-1.5 min-w-0 justify-end">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border shrink-0 ${
+                              isDarkCard
+                                ? 'bg-white/15 text-white border-white/25'
+                                : 'bg-black/5 text-slate-900 border-black/10'
+                            }`}
+                          >
+                            <TierEmblemIcon tierId={vip.id} className="w-3 h-3" />
+                            <span>{vip.name}</span>
+                          </span>
+                          <span className="font-mono text-[11px] font-bold opacity-90 truncate">
                             #{cust.code || cust.id}
                           </span>
                         </div>
-
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
-                            isDarkCard
-                              ? 'bg-white/15 text-white border-white/25'
-                              : 'bg-black/5 text-slate-900 border-black/10'
-                          }`}
-                        >
-                          <TierEmblemIcon tierId={vip.id} className="w-3 h-3" />
-                          <span>{vip.name}</span>
-                        </span>
                       </div>
 
-                      {/* Phần giữa: Tên khách hàng, SĐT & Chi tiêu tích lũy */}
+                      {/* Phần giữa: TÊN KHÁCH HÀNG IN HOA, SĐT & Chi tiêu tích lũy */}
                       <div className="relative z-10 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <h3
                               onClick={() => onViewCustomerProfile && onViewCustomerProfile(cust)}
-                              className="font-bold text-base truncate cursor-pointer hover:underline"
+                              className="font-extrabold text-base uppercase tracking-tight truncate cursor-pointer hover:underline"
                             >
-                              {cust.name}
+                              {String(cust.name || '').toLocaleUpperCase('vi-VN')}
                             </h3>
                             <div className={`text-xs font-mono flex items-center gap-1.5 mt-0.5 ${vip.memberCardSubTextClass}`}>
                               <Phone className="w-3 h-3 shrink-0" />

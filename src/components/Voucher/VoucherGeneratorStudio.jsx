@@ -20,6 +20,7 @@ import {
   Percent,
   IdCard,
   Crown,
+  User,
   UserPlus
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -66,18 +67,24 @@ export default function VoucherGeneratorStudio({
     DEFAULT_BUSINESS_PARTNER_NAME
   ).toUpperCase();
 
-  // 4 BƯỚC CHUẨN 1HUMAN (/tao-voucher)
+  // 5 BƯỚC STUDIO: Mã REF Header -> Tên Khách Hàng IN HOA giữa thẻ -> Đối tác KD -> Tên Thẻ -> Mức Ưu đãi
   const [currentStep, setCurrentStep] = useState(1);
-  const totalSteps = 4;
+  const totalSteps = 5;
 
-  const initialCode =
-    initialCustomer?.code ||
-    initialPartner?.code ||
-    customers[0]?.code ||
-    partners[0]?.code ||
-    'REF-N5JY';
+  const defaultEntity =
+    initialCustomer ||
+    customers[0] ||
+    initialPartner ||
+    partners[0] ||
+    null;
+
+  const initialCode = defaultEntity?.code || 'REF-N5JY';
+  const initialHolderName = String(
+    defaultEntity?.name || 'KHÁCH HÀNG VIP'
+  ).trim().toLocaleUpperCase('vi-VN');
 
   const [partnerIdInput, setPartnerIdInput] = useState(initialCode);
+  const [customerName, setCustomerName] = useState(initialHolderName);
   const [branchName, setBranchName] = useState(defaultBranchName);
   const [voucherName, setVoucherName] = useState('VOUCHER KHÁM 0Đ');
   const [discount, setDiscount] = useState('GIẢM 500.000Đ DỊCH VỤ SỨ & NIỀNG RĂNG');
@@ -124,13 +131,15 @@ export default function VoucherGeneratorStudio({
     setLoadingLookup(true);
     setErrorMessage('');
     const upper = raw.toUpperCase();
+    const upperVi = raw.toLocaleUpperCase('vi-VN');
 
-    // 1. Tra cứu trong danh sách Khách hàng chung toàn hệ sinh thái
+    // 1. Tra cứu trong danh sách Khách hàng chung toàn hệ sinh thái (theo Mã ID, SĐT hoặc Tên KH)
     const matchedCust = (customers || []).find(
       c =>
         String(c.code || '').trim().toUpperCase() === upper ||
         (c.legacyCode && String(c.legacyCode).trim().toUpperCase() === upper) ||
-        (c.phone && c.phone.replace(/\s+/g, '') === raw.replace(/\s+/g, ''))
+        (c.phone && c.phone.replace(/\s+/g, '') === raw.replace(/\s+/g, '')) ||
+        (c.name && String(c.name).trim().toLocaleUpperCase('vi-VN') === upperVi)
     );
 
     if (matchedCust) {
@@ -139,6 +148,9 @@ export default function VoucherGeneratorStudio({
       const ownerCtv = (partners || []).find(p => p.id === matchedCust.ownerPartnerId);
       const nextDepth = (parseInt(matchedCust.depth, 10) || 1) + 1;
       const { ctvRate } = getCommissionRatesByCustomerDepth(nextDepth);
+      const upperCustName = String(matchedCust.name || matchedCust.code || '')
+        .trim()
+        .toLocaleUpperCase('vi-VN');
 
       setVerifiedEntity({
         kind: 'customer',
@@ -150,6 +162,7 @@ export default function VoucherGeneratorStudio({
         ownerPartnerCode: ownerCtv?.code || ''
       });
       setPartnerIdInput(matchedCust.code);
+      if (upperCustName) setCustomerName(upperCustName);
       setVerifiedStep1(true);
       setLoadingLookup(false);
       setSelectedStyle(vip.cardTheme || 'ivory');
@@ -160,7 +173,7 @@ export default function VoucherGeneratorStudio({
         } catch {
           // ignore in headless test
         }
-        showToast(`Đã xác thực Thẻ Thành viên: ${matchedCust.code} (Hạng ${vip.name})`);
+        showToast(`Đã xác thực Thẻ Thành viên: ${upperCustName} (#${matchedCust.code} • Hạng ${vip.name})`);
       }
       return true;
     }
@@ -173,6 +186,9 @@ export default function VoucherGeneratorStudio({
     );
 
     if (matchedPartner) {
+      const upperPartnerName = String(matchedPartner.name || matchedPartner.code || '')
+        .trim()
+        .toLocaleUpperCase('vi-VN');
       setVerifiedEntity({
         kind: 'partner',
         code: matchedPartner.code,
@@ -181,6 +197,7 @@ export default function VoucherGeneratorStudio({
         ctvRate: 8
       });
       setPartnerIdInput(matchedPartner.code);
+      if (upperPartnerName) setCustomerName(upperPartnerName);
       setVerifiedStep1(true);
       setLoadingLookup(false);
 
@@ -190,12 +207,12 @@ export default function VoucherGeneratorStudio({
         } catch {
           // ignore
         }
-        showToast(`Đã xác thực Cộng tác viên Mã: ${matchedPartner.code}`);
+        showToast(`Đã xác thực Cộng tác viên: ${upperPartnerName} (#${matchedPartner.code})`);
       }
       return true;
     }
 
-    // 3. Fallback truy vấn trực tiếp Supabase (partners & customers)
+    // 3. Fallback truy vấn trực tiếp Supabase (partners)
     try {
       const cleanInput = raw.replace(/[,()]/g, '');
       const { data: pData } = await supabase
@@ -207,6 +224,7 @@ export default function VoucherGeneratorStudio({
 
       if (Array.isArray(pData) && pData.length > 0) {
         const p = pData[0];
+        const upperPName = String(p.name || p.code || '').trim().toLocaleUpperCase('vi-VN');
         setVerifiedEntity({
           kind: 'partner',
           code: p.code,
@@ -215,6 +233,7 @@ export default function VoucherGeneratorStudio({
           ctvRate: 8
         });
         setPartnerIdInput(p.code);
+        if (upperPName) setCustomerName(upperPName);
         setVerifiedStep1(true);
         setLoadingLookup(false);
         if (triggerConfetti) {
@@ -240,12 +259,16 @@ export default function VoucherGeneratorStudio({
   };
 
   useEffect(() => {
-    const startCode =
-      initialCustomer?.code ||
-      initialPartner?.code ||
-      customers[0]?.code ||
-      partners[0]?.code ||
-      '';
+    const startEntity =
+      initialCustomer ||
+      customers[0] ||
+      initialPartner ||
+      partners[0] ||
+      null;
+    const startCode = startEntity?.code || '';
+    if (startEntity?.name) {
+      setCustomerName(String(startEntity.name).trim().toLocaleUpperCase('vi-VN'));
+    }
     if (startCode) {
       setPartnerIdInput(startCode);
       handleVerifyIdentity(startCode, false);
@@ -255,10 +278,18 @@ export default function VoucherGeneratorStudio({
       const vip = getCustomerVipInfo(spend);
       setSelectedStyle(vip.cardTheme || 'ivory');
       setVoucherName(`${vip.name.toUpperCase()} MEMBER • VOUCHER ĐẶC QUYỀN`);
+      if (initialCustomer.name) {
+        setCustomerName(String(initialCustomer.name).trim().toLocaleUpperCase('vi-VN'));
+      }
     }
   }, [initialCustomer?.id, initialPartner?.id]);
 
   const activeCode = (verifiedEntity?.code || partnerIdInput || 'REF-N5JY').trim().toUpperCase();
+  const activeHolderName = String(
+    customerName || verifiedEntity?.name || activeCode
+  )
+    .trim()
+    .toLocaleUpperCase('vi-VN');
   const actualBookingUrl = `${ONETOUCH_SITE_ORIGIN}/dat-lich?ref=${encodeURIComponent(activeCode)}`;
   const displayShortLink = `${ONETOUCH_SITE_DOMAIN}/dat-lich?ref=${activeCode}`;
 
@@ -324,7 +355,10 @@ export default function VoucherGeneratorStudio({
   const step1Suggestions = useMemo(() => {
     const items = [];
     (customers || []).slice(0, 3).forEach(c => {
-      if (c.code) items.push({ label: `KH: ${c.code}`, value: c.code });
+      if (c.code) {
+        const shortName = c.name ? `${String(c.name).trim().toLocaleUpperCase('vi-VN')} (${c.code})` : c.code;
+        items.push({ label: `KH: ${shortName}`, value: c.code });
+      }
     });
     (partners || []).slice(0, 2).forEach(p => {
       if (p.code) items.push({ label: `CTV: ${p.code}`, value: p.code });
@@ -337,6 +371,33 @@ export default function VoucherGeneratorStudio({
     }
     return items;
   }, [customers, partners]);
+
+  // Gợi ý động Tên Khách Hàng IN HOA cho Step 2
+  const customerNameSuggestions = useMemo(() => {
+    const items = [];
+    const seen = new Set();
+    (customers || []).slice(0, 5).forEach(c => {
+      const upperName = String(c.name || '').trim().toLocaleUpperCase('vi-VN');
+      if (upperName && !seen.has(upperName)) {
+        seen.add(upperName);
+        items.push({ label: upperName, value: upperName });
+      }
+    });
+    if (verifiedEntity?.name) {
+      const vUpper = String(verifiedEntity.name).trim().toLocaleUpperCase('vi-VN');
+      if (vUpper && !seen.has(vUpper)) {
+        seen.add(vUpper);
+        items.unshift({ label: vUpper, value: vUpper });
+      }
+    }
+    if (items.length === 0) {
+      items.push(
+        { label: 'KHÁCH HÀNG VIP', value: 'KHÁCH HÀNG VIP' },
+        { label: 'THƯỢNG KHÁCH TOÀN MỸ', value: 'THƯỢNG KHÁCH TOÀN MỸ' }
+      );
+    }
+    return items;
+  }, [customers, verifiedEntity?.name]);
 
   // Gợi ý động cho Step 2 từ toàn bộ Đối tác Kinh doanh trong Hệ sinh thái
   const step2Suggestions = useMemo(() => {
@@ -360,9 +421,9 @@ export default function VoucherGeneratorStudio({
   const steps = [
     {
       step: 1,
-      title: 'Step 1: Nhập ID Thành viên / Cộng tác viên',
-      subtitle: 'Tự động kiểm tra Mã ID Khách hàng đồng nhất (VIP) hoặc Mã REF Cộng tác viên trên CRM.',
-      label: 'Mã ID Thành viên (Khách hàng), Mã CTV hoặc Số điện thoại',
+      title: 'Step 1: Nhập Mã REF / ID Thành viên (Header)',
+      subtitle: 'Giữ nguyên Mã #REF trên góc phải Header và tự động đồng bộ Tên Khách Hàng IN HOA ở giữa thẻ.',
+      label: 'Mã ID Thành viên (Khách hàng), Mã CTV, Tên KH hoặc Số điện thoại',
       placeholder: 'Ví dụ: REF-N5JY-KH0001 hoặc REF-N5JY...',
       value: partnerIdInput,
       setValue: (val) => {
@@ -375,7 +436,18 @@ export default function VoucherGeneratorStudio({
     },
     {
       step: 2,
-      title: 'Step 2: Tên Đối tác Kinh doanh / Chi nhánh',
+      title: 'Step 2: Tên Khách Hàng IN HOA (Giữa thẻ)',
+      subtitle: 'Tên chủ thẻ hoặc khách được tặng in hoa nổi bật ở trung tâm thẻ (Mã #REF ở Header giữ nguyên).',
+      label: 'Tên Khách Hàng hiển thị IN HOA ở vị trí giữa thẻ',
+      placeholder: 'Ví dụ: NGUYỄN MINH ĐẠT hoặc TRẦN THỊ LAN...',
+      value: customerName,
+      setValue: (val) => setCustomerName(String(val || '').toLocaleUpperCase('vi-VN')),
+      icon: User,
+      suggestions: customerNameSuggestions,
+    },
+    {
+      step: 3,
+      title: 'Step 3: Tên Đối tác Kinh doanh / Chi nhánh',
       subtitle: 'Chọn thương hiệu trong Hệ sinh thái Toàn Mỹ áp dụng Thẻ Thành viên & Voucher.',
       label: 'Tên Đối tác Kinh doanh hoặc Chi nhánh',
       placeholder: 'Ví dụ: NHA KHOA TOÀN MỸ hoặc SALON TÓC NEWHAIR',
@@ -385,8 +457,8 @@ export default function VoucherGeneratorStudio({
       suggestions: step2Suggestions,
     },
     {
-      step: 3,
-      title: 'Step 3: Tên Thẻ Thành viên / Voucher',
+      step: 4,
+      title: 'Step 4: Tên Thẻ Thành viên / Voucher',
       subtitle: 'Tiêu đề loại Thẻ Thành viên VIP hoặc vé Voucher ưu đãi dành tặng bạn bè.',
       label: 'Tên chương trình Thẻ / Voucher',
       placeholder: 'Ví dụ: VOUCHER KHÁM 0Đ hoặc SPECIAL VIP TICKET',
@@ -402,8 +474,8 @@ export default function VoucherGeneratorStudio({
       ],
     },
     {
-      step: 4,
-      title: 'Step 4: Mức Discount & Đặc quyền',
+      step: 5,
+      title: 'Step 5: Mức Discount & Đặc quyền',
       subtitle: 'Quyền lợi giảm giá hoặc quà tặng áp dụng trực tiếp vào dịch vụ trong Hệ sinh thái.',
       label: 'Mức Discount & Quyền lợi',
       placeholder: 'Ví dụ: GIẢM 500.000Đ DỊCH VỤ SỨ & NIỀNG RĂNG',
@@ -436,7 +508,7 @@ export default function VoucherGeneratorStudio({
       } catch {
         // ignore
       }
-      showToast('Đã thiết lập đầy đủ 4 bước! Bạn có thể tải ảnh PNG 4K hoặc chia sẻ ngay.');
+      showToast('Đã thiết lập hoàn tất Thẻ / Voucher 4K! Bạn có thể tải ảnh PNG 4K hoặc chia sẻ ngay.');
     }
   };
 
@@ -548,9 +620,9 @@ export default function VoucherGeneratorStudio({
               {currentStep} / {totalSteps}
             </span>
 
-            {/* 4 Vạch Tiến Trình (4-segment Progress Bar) */}
+            {/* Vạch Tiến Trình theo bước (Segmented Progress Bar) */}
             <div className="flex items-center gap-1.5">
-              {[1, 2, 3, 4].map((s) => (
+              {Array.from({ length: totalSteps }, (_, idx) => idx + 1).map((s) => (
                 <div
                   key={s}
                   onClick={() => {
@@ -559,7 +631,7 @@ export default function VoucherGeneratorStudio({
                     }
                     setCurrentStep(s);
                   }}
-                  className={`h-1.5 w-6 sm:w-10 rounded-full cursor-pointer transition-all duration-300 ${
+                  className={`h-1.5 w-5 sm:w-8 rounded-full cursor-pointer transition-all duration-300 ${
                     s <= currentStep ? 'bg-[#FF5722]' : 'bg-white/20'
                   }`}
                 />
@@ -616,6 +688,7 @@ export default function VoucherGeneratorStudio({
           <HumanCard
             ref={cardRef}
             partnerId={activeCode}
+            holderName={activeHolderName}
             idLabel={cardIdLabel}
             branchName={branchName}
             voucherName={voucherName}
