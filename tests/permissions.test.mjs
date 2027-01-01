@@ -19,6 +19,7 @@ const ACTIONS = [
   'viewProfit',
   'viewOtherPartners',
   'manageCustomers',
+  'addCustomerToBranch',
   'recordVisit',
   'managePartners',
   'manageServices',
@@ -28,7 +29,7 @@ const ACTIONS = [
   'manageAccounts'
 ];
 
-console.log('--- KIỂM TRA ĐẦY ĐỦ 4 VAI TRÒ × 11 HÀNH ĐỘNG (44 TRƯỜNG HỢP) ---');
+console.log('--- KIỂM TRA ĐẦY ĐỦ 4 VAI TRÒ × 12 HÀNH ĐỘNG (48 TRƯỜNG HỢP) ---');
 
 // 1. Admin: Phải có toàn quyền trên cả 11 actions
 for (const act of ACTIONS) {
@@ -40,6 +41,7 @@ assertEqual(can('accountant', 'viewSystemRevenue'), true, 'Accountant can viewSy
 assertEqual(can('accountant', 'viewProfit'), true, 'Accountant can viewProfit');
 assertEqual(can('accountant', 'viewOtherPartners'), true, 'Accountant can viewOtherPartners');
 assertEqual(can('accountant', 'manageCustomers'), false, 'Accountant CANNOT manageCustomers');
+assertEqual(can('accountant', 'addCustomerToBranch'), false, 'Accountant CANNOT addCustomerToBranch');
 assertEqual(can('accountant', 'recordVisit'), false, 'Accountant CANNOT recordVisit');
 assertEqual(can('accountant', 'managePartners'), false, 'Accountant CANNOT managePartners');
 assertEqual(can('accountant', 'manageServices'), false, 'Accountant CANNOT manageServices');
@@ -53,6 +55,7 @@ assertEqual(can('frontdesk', 'viewSystemRevenue'), false, 'Frontdesk CANNOT view
 assertEqual(can('frontdesk', 'viewProfit'), false, 'Frontdesk CANNOT viewProfit');
 assertEqual(can('frontdesk', 'viewOtherPartners'), false, 'Frontdesk CANNOT viewOtherPartners');
 assertEqual(can('frontdesk', 'manageCustomers'), true, 'Frontdesk can manageCustomers');
+assertEqual(can('frontdesk', 'addCustomerToBranch'), true, 'Frontdesk can addCustomerToBranch');
 assertEqual(can('frontdesk', 'recordVisit'), true, 'Frontdesk can recordVisit');
 assertEqual(can('frontdesk', 'managePartners'), false, 'Frontdesk CANNOT managePartners');
 assertEqual(can('frontdesk', 'manageServices'), false, 'Frontdesk CANNOT manageServices');
@@ -66,6 +69,7 @@ assertEqual(can('partner', 'viewSystemRevenue'), false, 'Partner CANNOT viewSyst
 assertEqual(can('partner', 'viewProfit'), false, 'Partner CANNOT viewProfit');
 assertEqual(can('partner', 'viewOtherPartners'), false, 'Partner CANNOT viewOtherPartners');
 assertEqual(can('partner', 'manageCustomers'), false, 'Partner CANNOT manageCustomers');
+assertEqual(can('partner', 'addCustomerToBranch'), true, 'Partner can addCustomerToBranch (vào nhánh của mình)');
 assertEqual(can('partner', 'recordVisit'), false, 'Partner CANNOT recordVisit');
 assertEqual(can('partner', 'managePartners'), false, 'Partner CANNOT managePartners');
 assertEqual(can('partner', 'manageServices'), false, 'Partner CANNOT manageServices');

@@ -1531,6 +1531,117 @@ export async function apiSaveCustomer(customer, initialVisit = null) {
   }
 }
 
+/**
+ * Cộng tác viên (CTV) thêm khách hàng mới vào ĐÚNG nhánh của mình (hoặc Admin/Lễ tân thêm nhanh cho 1 CTV).
+ * - Không tạo lượt chi tiêu (visits) — chỉ ghi nhận khách vào nhánh, cấp Mã ID đồng nhất <MÃ_REF>-KH<SỐ> và Thẻ tương ứng.
+ * - Tôn trọng tuyệt đối RLS: ưu tiên RPC partner_add_branch_customer -> fallback INSERT customers (nếu policy đã bật).
+ */
+export async function apiPartnerAddCustomerToBranch(customer = {}) {
+  try {
+    const cleanName = String(customer.name || '').trim();
+    const cleanPhone = String(customer.phone || '').trim();
+    if (!cleanName || !cleanPhone) {
+      return { ok: false, error: 'Vui lòng nhập đầy đủ họ tên và số điện thoại khách hàng.' };
+    }
+
+    const ownerPartnerValid = isUuid(customer.ownerPartnerId) ? customer.ownerPartnerId : null;
+    const refCustValid = isUuid(customer.referrerCustomerId) ? customer.referrerCustomerId : null;
+    const custId = isUuid(customer.id) ? customer.id : generateUuid();
+    const cleanCode = String(customer.code || '').trim().toUpperCase() || null;
+    const cleanTreatment = String(customer.treatment || '').trim() || null;
+
+    // 1. Ưu tiên gọi RPC chuẩn partner_add_branch_customer (migration 018)
+    try {
+      const { data: rpcData, error: rpcErr } = await safeRpc('partner_add_branch_customer', {
+        p_name: cleanName,
+        p_phone: cleanPhone,
+        p_owner_partner_id: ownerPartnerValid,
+        p_referrer_customer_id: refCustValid,
+        p_treatment: cleanTreatment,
+        p_id: custId,
+        p_code: cleanCode
+      });
+
+      if (!rpcErr && rpcData) {
+        return {
+          ok: true,
+          data: {
+            id: rpcData.id,
+            code: rpcData.code,
+            name: rpcData.name,
+            phone: rpcData.phone,
+            ownerPartnerId: rpcData.owner_partner_id,
+            referrerCustomerId: rpcData.referrer_customer_id,
+            depth: rpcData.depth,
+            treatment: rpcData.treatment,
+            status: rpcData.status,
+            createdAt: rpcData.created_at
+          }
+        };
+      }
+
+      if (rpcErr && isForbiddenError(rpcErr)) {
+        return {
+          ok: false,
+          reason: 'forbidden',
+          error: rpcErr.message || 'Bạn không có quyền thêm khách hàng vào nhánh này.'
+        };
+      }
+    } catch {
+      // RPC chưa được triển khai trên remote -> thử INSERT trực tiếp theo RLS policy
+    }
+
+    // 2. Fallback INSERT trực tiếp (khi policy customers_partner_insert đã có hoặc role là admin/frontdesk)
+    const insertRecord = {
+      id: custId,
+      code: cleanCode,
+      name: cleanName,
+      phone: cleanPhone,
+      owner_partner_id: ownerPartnerValid,
+      referrer_customer_id: refCustValid,
+      depth: Math.max(1, parseInt(customer.depth, 10) || 1),
+      treatment: cleanTreatment,
+      status: 'arrived'
+    };
+
+    const { data: inserted, error: insertErr } = await supabase
+      .from('customers')
+      .insert(insertRecord)
+      .select()
+      .single();
+
+    if (insertErr) {
+      if (isForbiddenError(insertErr)) {
+        return {
+          ok: false,
+          reason: 'forbidden',
+          error: 'Máy chủ Supabase chưa bật quyền cho CTV tự thêm khách vào nhánh. Vui lòng nhờ Admin chạy tệp migration 018_partner_add_branch_customers.sql trong Supabase SQL Editor.'
+        };
+      }
+      return { ok: false, error: insertErr.message || 'Không thể lưu khách hàng vào nhánh.' };
+    }
+
+    return {
+      ok: true,
+      data: {
+        id: inserted.id,
+        code: inserted.code,
+        name: inserted.name,
+        phone: inserted.phone,
+        ownerPartnerId: inserted.owner_partner_id,
+        referrerCustomerId: inserted.referrer_customer_id,
+        depth: inserted.depth,
+        treatment: inserted.treatment,
+        status: inserted.status,
+        createdAt: inserted.created_at
+      }
+    };
+  } catch (err) {
+    console.error('[apiPartnerAddCustomerToBranch exception]:', err);
+    return { ok: false, error: err?.message || 'Lỗi kết nối khi thêm khách hàng vào nhánh.' };
+  }
+}
+
 export async function apiUpdateCustomerStatus(customerId, status) {
   try {
     if (!isUuid(customerId)) return { ok: false, error: 'Mã khách hàng không hợp lệ (yêu cầu UUID)' };

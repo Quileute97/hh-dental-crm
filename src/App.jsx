@@ -7,6 +7,7 @@ import BookedAppointments from './components/Dashboard/BookedAppointments';
 import PartnerModal from './components/Partners/PartnerModal';
 import PartnerSelfProfileModal from './components/Partners/PartnerSelfProfileModal';
 import CustomerModal from './components/Customers/CustomerModal';
+import PartnerAddCustomerModal from './components/Customers/PartnerAddCustomerModal';
 import AddVisitModal from './components/Customers/AddVisitModal';
 import CustomerProfileModal from './components/Customers/CustomerProfileModal';
 import CustomerVoucherModal from './components/Customers/CustomerVoucherModal';
@@ -32,6 +33,7 @@ import {
   apiUpdateMyPartnerKyc,
   apiTogglePartnerStatus,
   apiSaveCustomer,
+  apiPartnerAddCustomerToBranch,
   apiUpdateCustomerStatus,
   apiAddVisit,
   apiSaveBusinessPartner,
@@ -117,9 +119,12 @@ export default function App() {
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [customerModalLead, setCustomerModalLead] = useState(null);
   const [customerModalVoucherCode, setCustomerModalVoucherCode] = useState('');
+  const [partnerAddCustomerOpen, setPartnerAddCustomerOpen] = useState(false);
+  const [targetPartnerForNewCustomer, setTargetPartnerForNewCustomer] = useState(null);
   const [customerProfileModalOpen, setCustomerProfileModalOpen] = useState(false);
   const [selectedCustomerForProfile, setSelectedCustomerForProfile] = useState(null);
   const [customerVoucherModalOpen, setCustomerVoucherModalOpen] = useState(false);
+  const [customerVoucherMode, setCustomerVoucherMode] = useState('card');
   const [selectedCustomerForVoucher, setSelectedCustomerForVoucher] = useState(null);
   const [servicePackageModalOpen, setServicePackageModalOpen] = useState(false);
   const [serviceModalBpId, setServiceModalBpId] = useState(null);
@@ -569,7 +574,36 @@ export default function App() {
     }));
 
     setCustomerModalLead(null);
-    showToast(`Đã tiếp nhận khách hàng ${savedCust.name} (Tầng ${savedCust.depth})!`);
+    showToast(`Đã tiếp nhận khách hàng ${savedCust.name} (Mã ${savedCust.code} • Tầng F${savedCust.depth})!`);
+  }
+
+  function handleOpenPartnerAddCustomer(partnerObj = null) {
+    setTargetPartnerForNewCustomer(partnerObj || currentPartner || data.partners[0] || null);
+    setPartnerAddCustomerOpen(true);
+  }
+
+  async function handleSaveBranchCustomer(newCust) {
+    const res = await apiPartnerAddCustomerToBranch(newCust);
+    if (!res.ok) {
+      showToast(res.error || 'Không thể thêm khách hàng vào nhánh.', 'error');
+      return res;
+    }
+
+    const savedCust = res.data;
+    setData(prev => ({
+      ...prev,
+      customers: [savedCust, ...prev.customers.filter(c => c.id !== savedCust.id)]
+    }));
+
+    showToast(
+      `Đã thêm ${savedCust.name} vào nhánh! Mã ID: ${savedCust.code} — Đang mở Thẻ Thành Viên 4K.`
+    );
+
+    // Tự động mở ngay Thẻ Thành Viên 4K (chế độ 'card' cho KH vừa có Data trong CRM)
+    setCustomerVoucherMode('card');
+    setSelectedCustomerForVoucher(savedCust);
+    setCustomerVoucherModalOpen(true);
+    return res;
   }
 
   function handleAcceptLead(leadCustomer) {
@@ -664,7 +698,14 @@ export default function App() {
     return true;
   }
 
+  function handleOpenCustomerCard(customer) {
+    setCustomerVoucherMode('card');
+    setSelectedCustomerForVoucher(customer);
+    setCustomerVoucherModalOpen(true);
+  }
+
   function handleOpenCustomerVoucher(customer) {
+    setCustomerVoucherMode('voucher');
     setSelectedCustomerForVoucher(customer);
     setCustomerVoucherModalOpen(true);
   }
@@ -855,6 +896,7 @@ export default function App() {
             setCustomerModalLead(null);
             setCustomerModalOpen(true);
           }}
+          onOpenPartnerAddCustomer={() => handleOpenPartnerAddCustomer(currentPartner)}
           onOpenNewPartner={() => handleOpenNewPartner()}
           onOpenServicePackages={() => setServicePackageModalOpen(true)}
           isServerOnline={isServerOnline}
@@ -952,6 +994,36 @@ export default function App() {
                           <span>{copiedDashboardLink ? 'Đã sao chép' : 'Sao chép Link'}</span>
                         </button>
                       </div>
+                    </div>
+
+                    {/* Card nhanh: CTV thêm Khách hàng trực tiếp vào nhánh của mình & cấp ID + Thẻ 4K */}
+                    <div className="p-4 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-sky-50 border border-emerald-200 rounded-xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-950">
+                            <UserPlus className="w-4 h-4 text-emerald-600" />
+                            Thêm Khách Hàng Vào Nhánh Của Bạn
+                          </span>
+                          <span className="px-2 py-0.5 text-[10px] font-bold bg-emerald-600 text-white rounded-full">
+                            CTV nhận hoa hồng 8% / 6% / 4% / 3%
+                          </span>
+                          <span className="px-2 py-0.5 text-[10px] font-semibold bg-white text-slate-700 border border-slate-300 rounded-full">
+                            KH không nhận hoa hồng (0%)
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          Sau khi thêm, khách hàng tự động được cấp <strong>Mã ID đồng nhất ({currentPartner.code}-KH...)</strong> và mở ngay <strong>Thẻ Thành Viên / Voucher 4K</strong> để gửi cho khách.
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPartnerAddCustomer(currentPartner)}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors shadow-sm shrink-0 cursor-pointer"
+                      >
+                        <UserPlus className="w-4 h-4" />
+                        <span>+ Thêm KH &amp; Cấp Thẻ 4K</span>
+                      </button>
                     </div>
 
                     {/* Hồ sơ Cá nhân & Ảnh Căn cước công dân (CCCD) */}
@@ -1134,6 +1206,7 @@ export default function App() {
                       onAddPartner={handleOpenNewPartner}
                       onSelectPartner={handleEditPartner}
                       onCopyReferralLink={handleCopyPartnerReferralLink}
+                      onAddCustomerForPartner={handleOpenPartnerAddCustomer}
                       isBusinessManager={isBusinessManager}
                     />
                   ) : (
@@ -1144,6 +1217,7 @@ export default function App() {
                       onEditPartner={handleEditPartner}
                       onToggleStatus={handleTogglePartnerStatus}
                       onCopyReferralLink={handleCopyPartnerReferralLink}
+                      onAddCustomerForPartner={handleOpenPartnerAddCustomer}
                       isBusinessManager={isBusinessManager}
                       onSettlePartner={handleSettlePartner}
                     />
@@ -1173,8 +1247,10 @@ export default function App() {
                   partners={displayedPartners}
                   businessPartners={data.businessPartners || []}
                   onNewCustomer={() => handleOpenNewCustomerWithVoucher('')}
+                  onPartnerAddCustomer={() => handleOpenPartnerAddCustomer(currentPartner)}
                   onOpenAddVisit={handleOpenAddVisit}
                   onViewCustomerProfile={handleViewCustomerProfile}
+                  onOpenCustomerCard={handleOpenCustomerCard}
                   onOpenCustomerVoucher={handleOpenCustomerVoucher}
                 />
               </div>
@@ -1230,9 +1306,10 @@ export default function App() {
               </RequirePermission>
             )}
 
-            {/* TAB 7: STUDIO TẠO THẺ THÀNH VIÊN & VOUCHER 4K (CHUẨN /TAO-VOUCHER) */}
+            {/* TAB 7: STUDIO THẺ THÀNH VIÊN (KH CÓ DATA) & VOUCHER MỜI KHÁCH (LINK ĐẶT HẸN) */}
             {activeTab === 'voucher_studio' && (
               <VoucherGeneratorStudio
+                initialMode="voucher"
                 initialPartner={currentPartner}
                 customers={displayedCustomers}
                 partners={displayedPartners}
@@ -1369,6 +1446,21 @@ export default function App() {
         onOpenManageServices={(bpId) => handleOpenServicePackagesForPartner(bpId)}
       />
 
+      <PartnerAddCustomerModal
+        isOpen={partnerAddCustomerOpen}
+        onClose={() => {
+          setPartnerAddCustomerOpen(false);
+          setTargetPartnerForNewCustomer(null);
+        }}
+        partner={targetPartnerForNewCustomer || currentPartner}
+        partners={isPartner ? displayedPartners : data.partners}
+        customers={isPartner ? displayedCustomers : data.customers}
+        businessPartners={data.businessPartners || []}
+        services={data.services}
+        lockPartner={isPartner}
+        onSaveBranchCustomer={handleSaveBranchCustomer}
+      />
+
       <CustomerProfileModal
         isOpen={customerProfileModalOpen}
         onClose={() => setCustomerProfileModalOpen(false)}
@@ -1379,6 +1471,10 @@ export default function App() {
         businessPartners={data.businessPartners || []}
         services={data.services}
         onAddVisit={handleSaveVisit}
+        onOpenCustomerCard={(cust) => {
+          setCustomerProfileModalOpen(false);
+          handleOpenCustomerCard(cust);
+        }}
         onOpenCustomerVoucher={(cust) => {
           setCustomerProfileModalOpen(false);
           handleOpenCustomerVoucher(cust);
@@ -1388,6 +1484,7 @@ export default function App() {
       <CustomerVoucherModal
         isOpen={customerVoucherModalOpen}
         onClose={() => setCustomerVoucherModalOpen(false)}
+        initialMode={customerVoucherMode}
         customer={selectedCustomerForVoucher}
         customers={displayedCustomers}
         partners={data.partners}

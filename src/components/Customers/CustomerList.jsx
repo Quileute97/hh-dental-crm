@@ -4,7 +4,6 @@ import {
   Plus,
   DollarSign,
   History,
-  Gift,
   FileText,
   CheckCircle2,
   Crown,
@@ -16,10 +15,13 @@ import {
   Star,
   List,
   LayoutGrid,
-  Phone
+  Phone,
+  Ban,
+  ShieldCheck,
+  UserPlus
 } from 'lucide-react';
 import { formatVND, formatDate } from '../../utils/formatters';
-import { calculateCustomerCredit, COMMISSION_POLICY } from '../../services/commissionEngine';
+import { COMMISSION_POLICY } from '../../services/commissionEngine';
 import { parseVisitStepAndStatus } from '../../utils/treatmentSteps';
 import { useAuth } from '../../context/AuthContext';
 import { can } from '../../config/permissions';
@@ -61,8 +63,10 @@ export default function CustomerList({
   partners = [],
   businessPartners = [],
   onNewCustomer,
+  onPartnerAddCustomer,
   onOpenAddVisit,
   onViewCustomerProfile,
+  onOpenCustomerCard,
   onOpenCustomerVoucher
 }) {
   const { role } = useAuth();
@@ -142,6 +146,39 @@ export default function CustomerList({
 
   return (
     <div className="space-y-4">
+      {/* Thanh phân biệt rõ Cộng tác viên vs Khách hàng */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+        <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center gap-2.5">
+          <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="font-bold text-emerald-950">
+              Cộng tác viên (CTV) — NHẬN HOA HỒNG
+            </div>
+            <div className="text-[11px] text-emerald-800">
+              {role === 'frontdesk'
+                ? 'Hưởng hoa hồng khi khách hàng trong nhánh phát sinh chi tiêu'
+                : `Hưởng ${COMMISSION_POLICY.depth1}% (F1) • ${COMMISSION_POLICY.depth2}% (F2) • ${COMMISSION_POLICY.depth3}% (F3) • ${COMMISSION_POLICY.depth4Plus}% (F4-Fn) & được phép thêm KH vào nhánh`}
+            </div>
+          </div>
+        </div>
+
+        <div className="px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 flex items-center gap-2.5">
+          <span className="w-7 h-7 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0">
+            <Ban className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="font-bold text-slate-900">
+              Khách hàng — KHÔNG NHẬN HOA HỒNG (0%)
+            </div>
+            <div className="text-[11px] text-slate-600">
+              Sở hữu Mã ID đồng nhất (&lt;MÃ_REF&gt;-KH) &amp; Thẻ Thành Viên để tích lũy nâng hạng VIP và giới thiệu bạn bè
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* ===================================================================== */}
       {/* DẢI 5 THẺ NHẬN DIỆN CẤP BẬC: CLASSIC → GOLD → PLATINUM → SIGNATURE → INFINITE */}
       {/* ===================================================================== */}
@@ -316,7 +353,7 @@ export default function CustomerList({
               </button>
             </div>
 
-            {can(role, 'manageCustomers') && (
+            {can(role, 'manageCustomers') ? (
               <button
                 type="button"
                 onClick={onNewCustomer}
@@ -325,7 +362,17 @@ export default function CustomerList({
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tiếp nhận KH mới</span>
               </button>
-            )}
+            ) : can(role, 'addCustomerToBranch') && onPartnerAddCustomer ? (
+              <button
+                type="button"
+                onClick={onPartnerAddCustomer}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-md transition-colors shrink-0 shadow-xs cursor-pointer"
+                title="Thêm khách hàng mới vào nhánh của bạn để cấp Mã ID & Thẻ Thành Viên"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>+ Thêm KH vào nhánh</span>
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -462,18 +509,35 @@ export default function CustomerList({
                         </span>
 
                         <div className="flex items-center gap-1.5">
-                          {onOpenCustomerVoucher && (
+                          {onOpenCustomerCard && (
                             <button
                               type="button"
-                              onClick={() => onOpenCustomerVoucher(cust)}
+                              onClick={() => onOpenCustomerCard(cust)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                                 isDarkCard
                                   ? 'bg-white text-slate-950 hover:bg-slate-100'
                                   : 'bg-slate-900 text-white hover:bg-slate-800'
                               }`}
+                              title="Tải Thẻ Thành Viên định danh 4K của khách hàng này"
+                            >
+                              <CreditCard className="w-3 h-3" />
+                              <span>Thẻ TV</span>
+                            </button>
+                          )}
+
+                          {onOpenCustomerVoucher && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenCustomerVoucher(cust)}
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer border ${
+                                isDarkCard
+                                  ? 'bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border-amber-300/40'
+                                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+                              }`}
+                              title="Tạo Voucher giảm giá mời khách kèm Link đặt hẹn theo form"
                             >
                               <Ticket className="w-3 h-3" />
-                              <span>Thẻ 4K</span>
+                              <span>Voucher</span>
                             </button>
                           )}
 
@@ -526,7 +590,7 @@ export default function CustomerList({
                   <th className="py-2.5 px-3">CTV sở hữu ban đầu</th>
                   <th className="py-2.5 px-3">Đối tác KD &amp; Dịch vụ</th>
                   <th className="py-2.5 px-3 text-right">Tích lũy &amp; Tiến trình hạng</th>
-                  <th className="py-2.5 px-3 text-center">Credit GT</th>
+                  <th className="py-2.5 px-3 text-center">Hoa hồng KH</th>
                   <th className="py-2.5 px-3 text-center">Lịch sử</th>
                   <th className="py-2.5 px-3 sm:px-4 text-right">Thao tác</th>
                 </tr>
@@ -688,19 +752,15 @@ export default function CustomerList({
                             </div>
                           </td>
 
-                          {/* Cột 7: Credit giới thiệu */}
+                          {/* Cột 7: Hoa hồng KH (Khách hàng KHÔNG nhận hoa hồng — chỉ CTV nhận) */}
                           <td className="py-3 px-3 text-center whitespace-nowrap">
-                            {(() => {
-                              const credit = calculateCustomerCredit(customers, cust.id);
-                              return credit > 0 ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                  <Gift className="w-3 h-3 text-amber-600" />
-                                  <span>+{formatVND(credit)}</span>
-                                </span>
-                              ) : (
-                                <span className="text-slate-300 font-mono text-[11px]">0 ₫</span>
-                              );
-                            })()}
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200"
+                              title="Khách hàng không nhận hoa hồng. Hoa hồng chỉ trả cho Cộng tác viên (CTV) sở hữu nhánh."
+                            >
+                              <Ban className="w-2.5 h-2.5 text-slate-400" />
+                              <span>0% • Không HH</span>
+                            </span>
                           </td>
 
                           {/* Cột 8: Lịch sử chi tiêu */}
@@ -719,12 +779,24 @@ export default function CustomerList({
                           {/* Cột 9: Thao tác */}
                           <td className="py-3 px-3 sm:px-4 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
+                              {onOpenCustomerCard && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenCustomerCard(cust)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-300 rounded transition-colors cursor-pointer"
+                                  title={`Cấp / Tải Thẻ Thành Viên 4K màu ${vip.cardThemeLabel} cho khách đã có Data CRM`}
+                                >
+                                  <CreditCard className="w-3.5 h-3.5 text-sky-600" />
+                                  <span>Thẻ TV</span>
+                                </button>
+                              )}
+
                               {onOpenCustomerVoucher && (
                                 <button
                                   type="button"
                                   onClick={() => onOpenCustomerVoucher(cust)}
                                   className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded transition-colors cursor-pointer"
-                                  title={`Mở Thẻ Thành viên & Voucher 4K màu ${vip.cardThemeLabel} (${vip.name})`}
+                                  title="Tạo Voucher giảm giá mời khách mới kèm Link đặt hẹn theo form"
                                 >
                                   <Ticket className="w-3.5 h-3.5 text-amber-600" />
                                   <span>Voucher</span>

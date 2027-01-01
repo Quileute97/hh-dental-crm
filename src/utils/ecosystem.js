@@ -352,7 +352,7 @@ export const VIP_TIERS = [
     discountLabel: 'Tích điểm Hệ sinh thái',
     perks: [
       'Tích lũy doanh số chi tiêu chung trên toàn Hệ sinh thái Toàn Mỹ',
-      'Sở hữu Thẻ Thành viên Ivory Classic & Voucher QR giới thiệu nhận Credit',
+      'Sở hữu Thẻ Thành viên Ivory Classic & Voucher QR giới thiệu bạn bè (Khách hàng không nhận hoa hồng — hoa hồng tính cho CTV ban đầu)',
       'Nhắc lịch chăm sóc định kỳ tại tất cả Đối tác Kinh doanh liên kết'
     ]
   },

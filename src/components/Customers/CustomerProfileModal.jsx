@@ -15,10 +15,11 @@ import {
   Crown,
   Building2,
   QrCode,
-  Ticket
+  Ticket,
+  Ban
 } from 'lucide-react';
 import { formatVND, formatDate } from '../../utils/formatters';
-import { calculateCustomerCredit, getCommissionRatesByCustomerDepth } from '../../services/commissionEngine';
+import { getCommissionRatesByCustomerDepth } from '../../services/commissionEngine';
 import { getPresetStepsForService, PAYMENT_STATUSES, parseVisitStepAndStatus } from '../../utils/treatmentSteps';
 import {
   DEFAULT_BUSINESS_PARTNER_ID,
@@ -41,6 +42,7 @@ export default function CustomerProfileModal({
   businessPartners = [],
   services = [],
   onAddVisit,
+  onOpenCustomerCard,
   onOpenCustomerVoucher
 }) {
   const allBusinessPartners = useMemo(
@@ -111,7 +113,6 @@ export default function CustomerProfileModal({
   const spendByBusiness = summarizeCustomerSpendByBusiness(custVisits, allBusinessPartners);
 
   const { ctvRate } = getCommissionRatesByCustomerDepth(customer.depth || 1);
-  const accumulatedCredit = calculateCustomerCredit(customers, customer.id);
   const referredChildren = customers.filter(c => c.referrerCustomerId === customer.id);
 
   const selectedVisitBp =
@@ -245,16 +246,27 @@ export default function CustomerProfileModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-end sm:self-center">
+          <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
+            {onOpenCustomerCard && (
+              <button
+                type="button"
+                onClick={() => onOpenCustomerCard(customer)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                title="Tải Thẻ Thành Viên 4K định danh của khách hàng này"
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span>Thẻ Thành Viên</span>
+              </button>
+            )}
             {onOpenCustomerVoucher && (
               <button
                 type="button"
                 onClick={() => onOpenCustomerVoucher(customer)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                title="Tạo thẻ Voucher QR/PNG để khách hàng này giới thiệu khách mới"
+                title="Tạo Voucher giảm giá mời khách mới kèm Link đặt hẹn theo form"
               >
                 <Ticket className="w-3.5 h-3.5" />
-                <span>Tạo Voucher Giới Thiệu</span>
+                <span>Voucher Mời Khách</span>
               </button>
             )}
             <button
@@ -292,12 +304,13 @@ export default function CustomerProfileModal({
 
             <HumanCard
               partnerId={customer.code || customer.id}
+              holderName={customer.name || customer.code || customer.id}
               idLabel={`${vipInfo.name.toUpperCase()} MEMBER`}
               branchName={(spendByBusiness[0]?.businessPartnerName || DEFAULT_BUSINESS_PARTNER_NAME).toUpperCase()}
-              voucherName={`${vipInfo.name.toUpperCase()} • ${vipInfo.discountLabel.toUpperCase()}`}
-              discount="GIẢM 500.000Đ KHI GIỚI THIỆU BẠN BÈ TRẢI NGHIỆM"
-              url={`onetouch-toanmygroup.cloud/dat-lich?ref=${customer.code || customer.id}`}
-              qrValue={`https://onetouch-toanmygroup.cloud/dat-lich?ref=${encodeURIComponent(customer.code || customer.id)}`}
+              voucherName={`THẺ THÀNH VIÊN • ${vipInfo.name.toUpperCase()}`}
+              discount={vipInfo.discountLabel.toUpperCase()}
+              url={`onetouch-toanmygroup.cloud/the-thanh-vien?id=${customer.code || customer.id}`}
+              qrValue={`https://onetouch-toanmygroup.cloud/the-thanh-vien?id=${encodeURIComponent(customer.code || customer.id)}`}
               theme={vipInfo.cardTheme || 'ivory'}
               codeType="qr"
             />
@@ -436,19 +449,15 @@ export default function CustomerProfileModal({
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Credit giới thiệu tích lũy:</span>
-                  {accumulatedCredit > 0 ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold text-amber-800 bg-amber-100 border border-amber-300">
-                      <Gift className="w-3 h-3 text-amber-600" />
-                      <span>+{formatVND(accumulatedCredit)}</span>
-                    </span>
-                  ) : (
-                    <span className="text-slate-400 font-mono">0 ₫</span>
-                  )}
+                  <span className="text-slate-500">Quyền hưởng hoa hồng:</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold text-slate-700 bg-slate-200/80 border border-slate-300">
+                    <Ban className="w-3 h-3 text-slate-500" />
+                    <span>Không nhận hoa hồng (0%)</span>
+                  </span>
                 </div>
 
                 <div className="flex justify-between items-center text-[11px] text-slate-500 pt-1 border-t border-slate-200/50">
-                  <span>Khách mới đã giới thiệu qua Voucher:</span>
+                  <span>Khách mới đã giới thiệu vào chuỗi (CTV hưởng HH):</span>
                   <span className="font-semibold text-slate-800">{referredChildren.length} khách</span>
                 </div>
               </div>
@@ -461,9 +470,9 @@ export default function CustomerProfileModal({
                   <ShieldCheck className="w-4 h-4 text-sky-600" />
                   <span>Cộng Tác Viên Ban Đầu (CTV)</span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-600 text-white shadow-2xs">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white shadow-2xs">
                   <Lock className="w-2.5 h-2.5" />
-                  <span>GÁN CỨNG TRỌN ĐỜI</span>
+                  <span>NHẬN HOA HỒNG</span>
                 </span>
               </div>
 

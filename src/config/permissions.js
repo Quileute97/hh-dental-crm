@@ -14,6 +14,7 @@ export const CAN = {
   viewBusinessPartners:   ['admin', 'accountant', 'frontdesk'],
   manageBusinessPartners: ['admin'],
   manageCustomers:        ['admin', 'frontdesk'],
+  addCustomerToBranch:    ['admin', 'frontdesk', 'partner'],
   recordVisit:            ['admin', 'frontdesk'],
   managePartners:         ['admin'],
   manageServices:         ['admin'],

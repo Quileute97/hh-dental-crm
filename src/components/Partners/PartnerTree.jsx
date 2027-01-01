@@ -11,7 +11,8 @@ import {
   Award,
   Layers,
   ChevronsDownUp,
-  ChevronsUpDown
+  ChevronsUpDown,
+  UserPlus
 } from 'lucide-react';
 import { buildPartnerTree } from '../../services/commissionEngine';
 import { formatVND } from '../../utils/formatters';
@@ -183,6 +184,7 @@ export default function PartnerTree({
   onAddPartner,
   onSelectPartner,
   onCopyReferralLink,
+  onAddCustomerForPartner,
   isBusinessManager = false
 }) {
   const { role } = useAuth();
@@ -230,13 +232,14 @@ export default function PartnerTree({
           </div>
           <div className="min-w-0">
             <h3 className="font-bold text-sky-900 text-sm">
-              {canViewManagement ? 'Mạng Lưới Đối Tác & Quản Lý Kinh Doanh' : 'Mạng Lưới Đối Tác Kinh Doanh'}
+              {canViewManagement ? 'Cây Cộng Tác Viên (CTV — Nhận Hoa Hồng) & Quản Lý KD' : 'Cây Cộng Tác Viên (CTV — Nhận Hoa Hồng)'}
             </h3>
             <p className="text-sky-800 mt-0.5 text-pretty">
-              Hoa hồng đối tác: <strong>F1 (8%) &bull; F2 (6%) &bull; F3 (4%) &bull; F4 - Fn (3%)</strong>
+              <strong>CTV nhận hoa hồng</strong>: <strong>F1 (8%) &bull; F2 (6%) &bull; F3 (4%) &bull; F4 - Fn (3%)</strong>
               {canViewManagement && (
-                <> | Quản lý kinh doanh: <strong>+2%</strong> doanh thu đối tác bảo trợ.</>
-              )}
+                <> | Quản lý KD: <strong>+2%</strong> doanh thu nhánh con.</>
+              )}{' '}
+              &bull; Khách hàng <strong>không nhận hoa hồng</strong> (chỉ nhận Mã ID &amp; Thẻ Thành Viên).
             </p>
           </div>
         </div>
@@ -408,6 +411,8 @@ export default function PartnerTree({
                           onSelectPartner={onSelectPartner}
                           onAddSubPartner={(parentId) => onAddPartner(parentId)}
                           onCopyReferralLink={onCopyReferralLink}
+                          onAddCustomerForPartner={onAddCustomerForPartner}
+                          canAddCustomer={can(role, 'addCustomerToBranch')}
                           canManagePartners={can(role, 'managePartners')}
                           canViewManagement={canViewManagement}
                         />
@@ -432,6 +437,8 @@ function TreeNode({
   onSelectPartner,
   onAddSubPartner,
   onCopyReferralLink,
+  onAddCustomerForPartner,
+  canAddCustomer = false,
   canManagePartners,
   canViewManagement = false
 }) {
@@ -599,6 +606,17 @@ function TreeNode({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {onAddCustomerForPartner && canAddCustomer && (
+              <button
+                type="button"
+                onClick={() => onAddCustomerForPartner(node)}
+                className="inline-flex items-center gap-1 text-white bg-emerald-600 hover:bg-emerald-700 px-2 py-1 rounded-md font-semibold transition-colors cursor-pointer"
+                title={`Thêm Khách hàng vào nhánh của CTV ${node.name} (${node.code})`}
+              >
+                <UserPlus className="w-3 h-3" />
+                <span>+ KH</span>
+              </button>
+            )}
             {onCopyReferralLink && (
               <button
                 type="button"
@@ -658,6 +676,8 @@ function TreeNode({
                   onSelectPartner={onSelectPartner}
                   onAddSubPartner={onAddSubPartner}
                   onCopyReferralLink={onCopyReferralLink}
+                  onAddCustomerForPartner={onAddCustomerForPartner}
+                  canAddCustomer={canAddCustomer}
                   canManagePartners={canManagePartners}
                   canViewManagement={canViewManagement}
                 />

@@ -90,9 +90,9 @@ export default function Sidebar({
     },
     {
       id: 'voucher_studio',
-      label: 'Tạo Thẻ / Voucher',
+      label: 'Thẻ TV & Voucher',
       icon: Ticket,
-      badge: '4K',
+      badge: '2 chế độ',
       badgeColor: 'amber',
       visible: true,
     },
@@ -129,7 +129,7 @@ export default function Sidebar({
     admin: { label: 'Quản Trị Viên', color: 'bg-purple-100 text-purple-800 border-purple-300' },
     accountant: { label: 'Kế Toán Trưởng', color: 'bg-blue-100 text-blue-800 border-blue-300' },
     frontdesk: { label: 'Lễ Tân Tiếp Đón', color: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
-    partner: { label: 'Đối Tác CTV', color: 'bg-amber-100 text-amber-800 border-amber-300' },
+    partner: { label: 'CTV (Nhận HH)', color: 'bg-amber-100 text-amber-800 border-amber-300' },
   };
 
   const currentRoleInfo = roleLabels[role] || roleLabels.admin;

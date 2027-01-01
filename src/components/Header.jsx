@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Calendar, Users, PackagePlus, Menu } from 'lucide-react';
+import { Plus, Calendar, Users, PackagePlus, Menu, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { can } from '../config/permissions';
 
@@ -7,6 +7,7 @@ export default function Header({
   selectedMonth,
   onMonthChange,
   onOpenNewCustomer,
+  onOpenPartnerAddCustomer,
   onOpenNewPartner,
   onOpenServicePackages,
   onToggleMobileMenu = () => {}
@@ -77,8 +78,8 @@ export default function Header({
           </button>
         )}
 
-        {/* Nút Khách hàng mới - Admin & Frontdesk (can: manageCustomers) */}
-        {can(role, 'manageCustomers') && (
+        {/* Nút Khách hàng mới (Admin/Frontdesk) hoặc Thêm KH vào nhánh (CTV) */}
+        {can(role, 'manageCustomers') ? (
           <button
             type="button"
             onClick={onOpenNewCustomer}
@@ -89,7 +90,18 @@ export default function Header({
             <span className="hidden sm:inline">+ Khách hàng mới</span>
             <span className="sm:hidden">+ Khách</span>
           </button>
-        )}
+        ) : can(role, 'addCustomerToBranch') && onOpenPartnerAddCustomer ? (
+          <button
+            type="button"
+            onClick={onOpenPartnerAddCustomer}
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors shadow-sm shrink-0 cursor-pointer"
+            title="Thêm khách hàng mới vào nhánh của bạn để cấp Mã ID & Thẻ Thành Viên"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">+ Thêm KH vào nhánh</span>
+            <span className="sm:hidden">+ Thêm KH</span>
+          </button>
+        ) : null}
       </div>
     </header>
   );

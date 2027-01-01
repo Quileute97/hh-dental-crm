@@ -21,7 +21,9 @@ import {
   IdCard,
   Crown,
   User,
-  UserPlus
+  UserPlus,
+  CreditCard,
+  Ticket
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import {
@@ -43,10 +45,12 @@ const ONETOUCH_SITE_DOMAIN = 'onetouch-toanmygroup.cloud';
 const ONETOUCH_SITE_ORIGIN = `https://${ONETOUCH_SITE_DOMAIN}`;
 
 /**
- * Studio Tạo Thẻ Thành Viên / Voucher 4K — Copy nguyên bản 100% UX/UI từ https://onetouch-toanmygroup.cloud/tao-voucher
- * Hỗ trợ xác thực cả Mã ID Khách hàng đồng nhất (<MÃ_REF>-KH<SỐ> + Hạng VIP) lẫn Mã REF Cộng tác viên.
+ * Studio 2 chế độ tách biệt rõ ràng:
+ * 1. THẺ THÀNH VIÊN (mode = 'card'): Cấp cho Khách hàng ĐÃ CÓ DATA trong CRM (định danh ID + hạng VIP tự động theo chi tiêu).
+ * 2. VOUCHER MỜI KHÁCH (mode = 'voucher'): Tạo ưu đãi giảm giá mời khách mới kèm link form đặt hẹn (/dat-lich?ref=...&service=...).
  */
 export default function VoucherGeneratorStudio({
+  initialMode = null,
   initialCustomer = null,
   initialPartner = null,
   customers = [],
@@ -67,20 +71,23 @@ export default function VoucherGeneratorStudio({
     DEFAULT_BUSINESS_PARTNER_NAME
   ).toUpperCase();
 
-  // 5 BƯỚC STUDIO: Mã REF Header -> Tên Khách Hàng IN HOA giữa thẻ -> Đối tác KD -> Tên Thẻ -> Mức Ưu đãi
-  const [currentStep, setCurrentStep] = useState(1);
-  const totalSteps = 5;
+  // Phân biệt rõ 2 chế độ: 'card' (Thẻ Thành Viên cho KH có Data) | 'voucher' (Voucher giảm giá mời khách kèm link đặt hẹn)
+  const resolvedInitialMode = initialMode || (initialCustomer ? 'card' : 'voucher');
+  const [studioMode, setStudioMode] = useState(resolvedInitialMode);
+  const isCardMode = studioMode === 'card';
 
-  const defaultEntity =
-    initialCustomer ||
-    customers[0] ||
-    initialPartner ||
-    partners[0] ||
-    null;
+  const [currentStep, setCurrentStep] = useState(1);
+  const totalSteps = isCardMode ? 3 : 5;
+
+  const defaultEntity = isCardMode
+    ? (initialCustomer || customers[0] || null)
+    : (initialPartner || initialCustomer || partners[0] || customers[0] || null);
 
   const initialCode = defaultEntity?.code || 'REF-N5JY';
   const initialHolderName = String(
-    defaultEntity?.name || 'KHÁCH HÀNG VIP'
+    isCardMode
+      ? (defaultEntity?.name || 'KHÁCH HÀNG CRM')
+      : 'DÀNH TẶNG QUÝ KHÁCH'
   ).trim().toLocaleUpperCase('vi-VN');
 
   const [partnerIdInput, setPartnerIdInput] = useState(initialCode);
@@ -119,11 +126,16 @@ export default function VoucherGeneratorStudio({
       .filter(v => v.customerId === customerId)
       .reduce((sum, v) => sum + Number(v.amount || 0), 0);
 
-  // Xác thực Mã ID Khách hàng đồng nhất / SĐT hoặc Mã REF CTV trên CRM & Supabase
-  const handleVerifyIdentity = async (inputVal, triggerConfetti = true) => {
+  // Xác thực Mã ID Khách hàng (bắt buộc có Data trong CRM ở chế độ Thẻ) hoặc Mã REF nguồn (chế độ Voucher)
+  const handleVerifyIdentity = async (inputVal, triggerConfetti = true, targetMode = studioMode) => {
     const raw = String(inputVal ?? partnerIdInput ?? '').trim();
+    const checkingCard = targetMode === 'card';
     if (!raw) {
-      setErrorMessage('Vui lòng nhập Mã Thành viên (VD: REF-N5JY-KH0001), Mã CTV hoặc Số điện thoại.');
+      setErrorMessage(
+        checkingCard
+          ? 'Vui lòng chọn hoặc nhập Mã ID / SĐT / Tên của Khách hàng đã có Data trong CRM.'
+          : 'Vui lòng nhập Mã REF CTV (VD: REF-N5JY) hoặc Mã ID Khách hàng để tạo Voucher mời khách.'
+      );
       setVerifiedStep1(false);
       return false;
     }
@@ -133,7 +145,7 @@ export default function VoucherGeneratorStudio({
     const upper = raw.toUpperCase();
     const upperVi = raw.toLocaleUpperCase('vi-VN');
 
-    // 1. Tra cứu trong danh sách Khách hàng chung toàn hệ sinh thái (theo Mã ID, SĐT hoặc Tên KH)
+    // 1. Tra cứu trong danh sách Khách hàng đã có Data trong CRM
     const matchedCust = (customers || []).find(
       c =>
         String(c.code || '').trim().toUpperCase() === upper ||
@@ -156,13 +168,16 @@ export default function VoucherGeneratorStudio({
         kind: 'customer',
         code: matchedCust.code,
         name: matchedCust.name,
+        spend,
         vip,
         nextDepth,
         ctvRate,
         ownerPartnerCode: ownerCtv?.code || ''
       });
       setPartnerIdInput(matchedCust.code);
-      if (upperCustName) setCustomerName(upperCustName);
+      if (checkingCard && upperCustName) {
+        setCustomerName(upperCustName);
+      }
       setVerifiedStep1(true);
       setLoadingLookup(false);
       setSelectedStyle(vip.cardTheme || 'ivory');
@@ -173,12 +188,27 @@ export default function VoucherGeneratorStudio({
         } catch {
           // ignore in headless test
         }
-        showToast(`Đã xác thực Thẻ Thành viên: ${upperCustName} (#${matchedCust.code} • Hạng ${vip.name})`);
+        showToast(
+          checkingCard
+            ? `Đã nạp Thẻ Thành viên: ${upperCustName} (#${matchedCust.code} • Hạng ${vip.name})`
+            : `Đã gắn nguồn Voucher theo KH ${upperCustName} (#${matchedCust.code})`
+        );
       }
       return true;
     }
 
-    // 2. Tra cứu trong danh sách Cộng tác viên (CTV) đã tải sẵn
+    // Chế độ Thẻ Thành Viên CHỈ cấp cho Khách hàng đã có Data trong CRM
+    if (checkingCard) {
+      setLoadingLookup(false);
+      setVerifiedEntity(null);
+      setVerifiedStep1(false);
+      const cardErr = 'Thẻ Thành Viên chỉ cấp cho Khách hàng ĐÃ CÓ DATA trong CRM. Hãy chọn khách có sẵn hoặc chuyển sang "Voucher Mời Khách".';
+      setErrorMessage(cardErr);
+      showToast(cardErr, 'error');
+      return false;
+    }
+
+    // 2. Tra cứu trong danh sách Cộng tác viên (CTV) cho chế độ Voucher mời khách
     const matchedPartner = (partners || []).find(
       p =>
         String(p.code || '').trim().toUpperCase() === upper ||
@@ -186,9 +216,6 @@ export default function VoucherGeneratorStudio({
     );
 
     if (matchedPartner) {
-      const upperPartnerName = String(matchedPartner.name || matchedPartner.code || '')
-        .trim()
-        .toLocaleUpperCase('vi-VN');
       setVerifiedEntity({
         kind: 'partner',
         code: matchedPartner.code,
@@ -197,7 +224,6 @@ export default function VoucherGeneratorStudio({
         ctvRate: 8
       });
       setPartnerIdInput(matchedPartner.code);
-      if (upperPartnerName) setCustomerName(upperPartnerName);
       setVerifiedStep1(true);
       setLoadingLookup(false);
 
@@ -207,12 +233,12 @@ export default function VoucherGeneratorStudio({
         } catch {
           // ignore
         }
-        showToast(`Đã xác thực Cộng tác viên: ${upperPartnerName} (#${matchedPartner.code})`);
+        showToast(`Đã xác thực Mã REF CTV: #${matchedPartner.code} — Sẵn sàng tạo Voucher mời khách!`);
       }
       return true;
     }
 
-    // 3. Fallback truy vấn trực tiếp Supabase (partners)
+    // 3. Fallback truy vấn trực tiếp Supabase (partners) cho chế độ Voucher
     try {
       const cleanInput = raw.replace(/[,()]/g, '');
       const { data: pData } = await supabase
@@ -224,7 +250,6 @@ export default function VoucherGeneratorStudio({
 
       if (Array.isArray(pData) && pData.length > 0) {
         const p = pData[0];
-        const upperPName = String(p.name || p.code || '').trim().toLocaleUpperCase('vi-VN');
         setVerifiedEntity({
           kind: 'partner',
           code: p.code,
@@ -233,7 +258,6 @@ export default function VoucherGeneratorStudio({
           ctvRate: 8
         });
         setPartnerIdInput(p.code);
-        if (upperPName) setCustomerName(upperPName);
         setVerifiedStep1(true);
         setLoadingLookup(false);
         if (triggerConfetti) {
@@ -251,56 +275,126 @@ export default function VoucherGeneratorStudio({
     }
 
     setLoadingLookup(false);
-    const errMsg = 'Mã Thành viên / Mã CTV hoặc Số điện thoại chưa có trong hệ thống CRM.';
+    const errMsg = 'Mã CTV / Mã Thành viên hoặc Số điện thoại chưa có trong hệ thống CRM.';
     setErrorMessage(errMsg);
     setVerifiedStep1(false);
     showToast(errMsg, 'error');
     return false;
   };
 
+  // Chuyển đổi rõ ràng giữa Thẻ Thành Viên và Voucher Mời Khách
+  const handleSwitchMode = (nextMode) => {
+    setStudioMode(nextMode);
+    setCurrentStep(1);
+    setErrorMessage('');
+    if (nextMode === 'card') {
+      const targetCust =
+        (verifiedEntity?.kind === 'customer'
+          ? (customers || []).find(c => c.code === verifiedEntity.code)
+          : null) ||
+        initialCustomer ||
+        customers[0] ||
+        null;
+      if (targetCust) {
+        const spend = getCustomerSpend(targetCust.id);
+        const vip = getCustomerVipInfo(spend);
+        setPartnerIdInput(targetCust.code || '');
+        setCustomerName(String(targetCust.name || targetCust.code || '').trim().toLocaleUpperCase('vi-VN'));
+        setSelectedStyle(vip.cardTheme || 'ivory');
+        handleVerifyIdentity(targetCust.code, false, 'card');
+      } else {
+        setVerifiedEntity(null);
+        setVerifiedStep1(false);
+      }
+    } else {
+      const targetCode =
+        verifiedEntity?.code ||
+        initialPartner?.code ||
+        initialCustomer?.code ||
+        partners[0]?.code ||
+        customers[0]?.code ||
+        partnerIdInput;
+      setCustomerName('DÀNH TẶNG QUÝ KHÁCH');
+      if (targetCode) {
+        setPartnerIdInput(targetCode);
+        handleVerifyIdentity(targetCode, false, 'voucher');
+      }
+    }
+  };
+
   useEffect(() => {
-    const startEntity =
-      initialCustomer ||
-      customers[0] ||
-      initialPartner ||
-      partners[0] ||
-      null;
+    const nextMode = initialMode || (initialCustomer ? 'card' : 'voucher');
+    setStudioMode(nextMode);
+    setCurrentStep(1);
+    const startEntity = nextMode === 'card'
+      ? (initialCustomer || customers[0] || null)
+      : (initialPartner || initialCustomer || partners[0] || customers[0] || null);
     const startCode = startEntity?.code || '';
-    if (startEntity?.name) {
+    if (nextMode === 'card' && startEntity?.name) {
       setCustomerName(String(startEntity.name).trim().toLocaleUpperCase('vi-VN'));
+    } else if (nextMode === 'voucher') {
+      setCustomerName('DÀNH TẶNG QUÝ KHÁCH');
     }
     if (startCode) {
       setPartnerIdInput(startCode);
-      handleVerifyIdentity(startCode, false);
+      handleVerifyIdentity(startCode, false, nextMode);
     }
-    if (initialCustomer) {
+    if (nextMode === 'card' && initialCustomer) {
       const spend = getCustomerSpend(initialCustomer.id);
       const vip = getCustomerVipInfo(spend);
       setSelectedStyle(vip.cardTheme || 'ivory');
-      setVoucherName(`${vip.name.toUpperCase()} MEMBER • VOUCHER ĐẶC QUYỀN`);
       if (initialCustomer.name) {
         setCustomerName(String(initialCustomer.name).trim().toLocaleUpperCase('vi-VN'));
       }
     }
-  }, [initialCustomer?.id, initialPartner?.id]);
+  }, [initialMode, initialCustomer?.id, initialPartner?.id]);
 
   const activeCode = (verifiedEntity?.code || partnerIdInput || 'REF-N5JY').trim().toUpperCase();
   const activeHolderName = String(
-    customerName || verifiedEntity?.name || activeCode
+    isCardMode
+      ? (verifiedEntity?.kind === 'customer' ? (customerName || verifiedEntity.name) : (customerName || activeCode))
+      : (customerName || 'DÀNH TẶNG QUÝ KHÁCH')
   )
     .trim()
     .toLocaleUpperCase('vi-VN');
-  const actualBookingUrl = `${ONETOUCH_SITE_ORIGIN}/dat-lich?ref=${encodeURIComponent(activeCode)}`;
-  const displayShortLink = `${ONETOUCH_SITE_DOMAIN}/dat-lich?ref=${activeCode}`;
 
-  const zaloShareContent = `${branchName} đang tặng ${voucherName} (${discount}) nè! Bạn bấm link này đặt lịch hoặc đọc mã #${activeCode} ủng hộ mình nha: ${actualBookingUrl}`;
+  const activeVip = verifiedEntity?.kind === 'customer'
+    ? verifiedEntity.vip
+    : getCustomerVipInfo(0);
+
+  // THẺ THÀNH VIÊN: định danh KH đã có Data trong CRM (màu & đặc quyền theo hạng)
+  // VOUCHER MỜI KHÁCH: giảm giá + link đặt hẹn theo form (/dat-lich?ref=...&service=...)
+  const cardBadgeLabel = isCardMode
+    ? `THẺ THÀNH VIÊN • ${activeVip.name.toUpperCase()}`
+    : voucherName;
+  const cardDiscountLine = isCardMode
+    ? activeVip.discountLabel.toUpperCase()
+    : discount;
+  const cardIdLabel = isCardMode
+    ? `${activeVip.name.toUpperCase()} MEMBER`
+    : 'VOUCHER MỜI KHÁCH';
+
+  const actualActionUrl = isCardMode
+    ? `${ONETOUCH_SITE_ORIGIN}/the-thanh-vien?id=${encodeURIComponent(activeCode)}`
+    : `${ONETOUCH_SITE_ORIGIN}/dat-lich?ref=${encodeURIComponent(activeCode)}${
+        voucherName ? `&service=${encodeURIComponent(voucherName)}` : ''
+      }`;
+  const displayShortLink = isCardMode
+    ? `${ONETOUCH_SITE_DOMAIN}/the-thanh-vien?id=${activeCode}`
+    : `${ONETOUCH_SITE_DOMAIN}/dat-lich?ref=${activeCode}`;
+
+  const zaloShareContent = isCardMode
+    ? `Xin gửi ${activeHolderName} Thẻ Thành Viên ${activeVip.fullName} Toàn Mỹ Group (#${activeCode}) tại ${branchName}. Dùng mã này để tích lũy chi tiêu nâng hạng trên toàn Hệ sinh thái nhé!`
+    : `${branchName} đang tặng ${voucherName} (${discount}) nè! Bạn bấm link đặt hẹn theo form này hoặc đọc mã #${activeCode} để nhận ưu đãi nha: ${actualActionUrl}`;
 
   const handleDownloadImage = async () => {
     if (!cardRef.current || isDownloading) return;
     setIsDownloading(true);
 
     try {
-      const fileName = `Voucher_${activeCode}.png`;
+      const fileName = isCardMode
+        ? `TheThanhVien_${activeCode}.png`
+        : `Voucher_${activeCode}.png`;
       const exported = await captureVoucherPng(cardRef.current, fileName);
       const { isMobile, isIOS, isInAppWebView } = getMobileEnv();
 
@@ -311,7 +405,11 @@ export default function VoucherGeneratorStudio({
         setMobileExportData(exported);
       } else {
         triggerBlobDownload(exported.blob, fileName);
-        showToast(`Đã tải ảnh Thẻ / Voucher ${fileName} về máy!`);
+        showToast(
+          isCardMode
+            ? `Đã tải Thẻ Thành Viên ${fileName} (4K) về máy!`
+            : `Đã tải Voucher Mời Khách ${fileName} (4K) về máy!`
+        );
       }
 
       try {
@@ -329,9 +427,13 @@ export default function VoucherGeneratorStudio({
 
   const handleCopyLink = async () => {
     try {
-      await navigator.clipboard.writeText(actualBookingUrl);
+      await navigator.clipboard.writeText(actualActionUrl);
       setCopiedLink(true);
-      showToast('Đã copy link đặt lịch vào Clipboard!');
+      showToast(
+        isCardMode
+          ? 'Đã copy Link định danh Thẻ Thành Viên!'
+          : 'Đã copy Link Form Đặt Hẹn kèm mã Voucher!'
+      );
       setTimeout(() => setCopiedLink(false), 3000);
     } catch {
       showToast('Không thể sao chép link tự động.', 'error');
@@ -344,7 +446,10 @@ export default function VoucherGeneratorStudio({
       setCopiedZaloMsg(true);
       showToast('Đã copy tin nhắn! Đang mở Zalo...');
       setTimeout(() => setCopiedZaloMsg(false), 3000);
-      const zaloUrl = `https://zalo.me/share?url=${encodeURIComponent(actualBookingUrl)}&title=${encodeURIComponent(`${voucherName} - ${branchName}`)}`;
+      const shareTitle = isCardMode
+        ? `Thẻ Thành Viên ${activeVip.name} - ${activeHolderName}`
+        : `${voucherName} - ${branchName}`;
+      const zaloUrl = `https://zalo.me/share?url=${encodeURIComponent(actualActionUrl)}&title=${encodeURIComponent(shareTitle)}`;
       window.open(zaloUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
       console.error(err);
@@ -418,13 +523,64 @@ export default function VoucherGeneratorStudio({
     });
   }, [allBusinessPartners]);
 
-  const steps = [
+  const cardStep1Suggestions = useMemo(() => {
+    const items = [];
+    (customers || []).slice(0, 6).forEach(c => {
+      if (c.code) {
+        const shortName = c.name ? `${String(c.name).trim().toLocaleUpperCase('vi-VN')} (${c.code})` : c.code;
+        items.push({ label: shortName, value: c.code });
+      }
+    });
+    return items;
+  }, [customers]);
+
+  const cardSteps = [
     {
       step: 1,
-      title: 'Step 1: Nhập Mã REF / ID Thành viên (Header)',
-      subtitle: 'Giữ nguyên Mã #REF trên góc phải Header và tự động đồng bộ Tên Khách Hàng IN HOA ở giữa thẻ.',
-      label: 'Mã ID Thành viên (Khách hàng), Mã CTV, Tên KH hoặc Số điện thoại',
-      placeholder: 'Ví dụ: REF-N5JY-KH0001 hoặc REF-N5JY...',
+      title: 'Thẻ Thành Viên · Bước 1: Chọn Khách hàng ĐÃ CÓ DATA trong CRM',
+      subtitle: 'Thẻ định danh gắn cứng Mã ID & Hạng VIP tự động theo tổng chi tiêu tích lũy trong CRM.',
+      label: 'Chọn hoặc nhập Mã ID / SĐT / Tên Khách hàng đã có trong CRM',
+      placeholder: 'VD: REF-N5JY-KH0001 hoặc SĐT khách hàng...',
+      value: partnerIdInput,
+      setValue: (val) => {
+        setPartnerIdInput(val);
+        setVerifiedStep1(false);
+        if (errorMessage) setErrorMessage('');
+      },
+      icon: IdCard,
+      suggestions: cardStep1Suggestions,
+    },
+    {
+      step: 2,
+      title: 'Thẻ Thành Viên · Bước 2: Tên Chủ Thẻ IN HOA (Giữa thẻ)',
+      subtitle: 'Hiển thị nổi bật giữa thẻ — Mã ID #REF & Hạng Thành Viên giữ nguyên ở góc phải Header.',
+      label: 'Tên Khách Hàng hiển thị IN HOA trên Thẻ',
+      placeholder: 'VD: NGUYỄN THỊ LAN ANH...',
+      value: customerName,
+      setValue: (val) => setCustomerName(String(val || '').toLocaleUpperCase('vi-VN')),
+      icon: User,
+      suggestions: customerNameSuggestions,
+    },
+    {
+      step: 3,
+      title: 'Thẻ Thành Viên · Bước 3: Đơn vị / Đối tác Kinh doanh chính',
+      subtitle: 'Thương hiệu hiển thị trên Thẻ (dùng chung tích lũy trên toàn Hệ sinh thái Toàn Mỹ).',
+      label: 'Tên Đối tác Kinh doanh hoặc Toàn Hệ sinh thái',
+      placeholder: 'VD: NHA KHOA TOÀN MỸ hoặc HỆ SINH THÁI TOÀN MỸ',
+      value: branchName,
+      setValue: setBranchName,
+      icon: Building2,
+      suggestions: step2Suggestions,
+    },
+  ];
+
+  const voucherSteps = [
+    {
+      step: 1,
+      title: 'Voucher Mời Khách · Bước 1: Mã REF nguồn giới thiệu',
+      subtitle: 'Nhập Mã REF CTV (nhận hoa hồng) hoặc Mã ID KH cũ (nối chuỗi dưới CTV gốc) để gắn vào Link đặt hẹn.',
+      label: 'Mã REF Cộng tác viên hoặc Mã ID Khách hàng chia sẻ',
+      placeholder: 'Ví dụ: REF-N5JY hoặc REF-N5JY-KH0001...',
       value: partnerIdInput,
       setValue: (val) => {
         setPartnerIdInput(val);
@@ -436,20 +592,25 @@ export default function VoucherGeneratorStudio({
     },
     {
       step: 2,
-      title: 'Step 2: Tên Khách Hàng IN HOA (Giữa thẻ)',
-      subtitle: 'Tên chủ thẻ hoặc khách được tặng in hoa nổi bật ở trung tâm thẻ (Mã #REF ở Header giữ nguyên).',
-      label: 'Tên Khách Hàng hiển thị IN HOA ở vị trí giữa thẻ',
-      placeholder: 'Ví dụ: NGUYỄN MINH ĐẠT hoặc TRẦN THỊ LAN...',
+      title: 'Voucher Mời Khách · Bước 2: Tên người được tặng (Tùy chọn)',
+      subtitle: 'Để mặc định "DÀNH TẶNG QUÝ KHÁCH" hoặc ghi tên bạn bè được mời (hiển thị IN HOA giữa Voucher).',
+      label: 'Tên khách được mời hiển thị IN HOA trên Voucher',
+      placeholder: 'VD: DÀNH TẶNG QUÝ KHÁCH hoặc TRẦN VĂN A...',
       value: customerName,
       setValue: (val) => setCustomerName(String(val || '').toLocaleUpperCase('vi-VN')),
       icon: User,
-      suggestions: customerNameSuggestions,
+      suggestions: [
+        { label: 'DÀNH TẶNG QUÝ KHÁCH', value: 'DÀNH TẶNG QUÝ KHÁCH' },
+        { label: 'DÀNH TẶNG BẠN MỚI', value: 'DÀNH TẶNG BẠN MỚI' },
+        { label: 'TRI ÂN KHÁCH HÀNG', value: 'TRI ÂN KHÁCH HÀNG' },
+        ...customerNameSuggestions.slice(0, 2)
+      ],
     },
     {
       step: 3,
-      title: 'Step 3: Tên Đối tác Kinh doanh / Chi nhánh',
-      subtitle: 'Chọn thương hiệu trong Hệ sinh thái Toàn Mỹ áp dụng Thẻ Thành viên & Voucher.',
-      label: 'Tên Đối tác Kinh doanh hoặc Chi nhánh',
+      title: 'Voucher Mời Khách · Bước 3: Đối tác Kinh doanh áp dụng',
+      subtitle: 'Chọn thương hiệu trong Hệ sinh thái áp dụng phiếu giảm giá này.',
+      label: 'Tên Đối tác Kinh doanh áp dụng Voucher',
       placeholder: 'Ví dụ: NHA KHOA TOÀN MỸ hoặc SALON TÓC NEWHAIR',
       value: branchName,
       setValue: setBranchName,
@@ -458,26 +619,26 @@ export default function VoucherGeneratorStudio({
     },
     {
       step: 4,
-      title: 'Step 4: Tên Thẻ Thành viên / Voucher',
-      subtitle: 'Tiêu đề loại Thẻ Thành viên VIP hoặc vé Voucher ưu đãi dành tặng bạn bè.',
-      label: 'Tên chương trình Thẻ / Voucher',
-      placeholder: 'Ví dụ: VOUCHER KHÁM 0Đ hoặc SPECIAL VIP TICKET',
+      title: 'Voucher Mời Khách · Bước 4: Tên chương trình giảm giá',
+      subtitle: 'Tiêu đề Voucher sẽ được đính kèm vào Link đặt hẹn theo form (/dat-lich?ref=...&service=...).',
+      label: 'Tên Voucher giảm giá',
+      placeholder: 'Ví dụ: VOUCHER KHÁM 0Đ hoặc VOUCHER NỤ CƯỜI MỚI',
       value: voucherName,
       setValue: setVoucherName,
       icon: Tag,
       suggestions: [
         { label: 'VOUCHER KHÁM 0Đ', value: 'VOUCHER KHÁM 0Đ' },
         { label: 'SPECIAL VIP TICKET', value: 'SPECIAL VIP TICKET' },
-        { label: 'THẺ ĐẶC QUYỀN VIP', value: 'THẺ ĐẶC QUYỀN VIP' },
         { label: 'VOUCHER NỤ CƯỜI MỚI', value: 'VOUCHER NỤ CƯỜI MỚI' },
-        { label: 'TRI ÂN KHÁCH HÀNG', value: 'TRI ÂN KHÁCH HÀNG' },
+        { label: 'VOUCHER SALON 20%', value: 'VOUCHER SALON 20%' },
+        { label: 'TRI ÂN BẠN MỚI', value: 'TRI ÂN BẠN MỚI' },
       ],
     },
     {
       step: 5,
-      title: 'Step 5: Mức Discount & Đặc quyền',
-      subtitle: 'Quyền lợi giảm giá hoặc quà tặng áp dụng trực tiếp vào dịch vụ trong Hệ sinh thái.',
-      label: 'Mức Discount & Quyền lợi',
+      title: 'Voucher Mời Khách · Bước 5: Mức giảm giá & Đặc quyền',
+      subtitle: 'Nội dung ưu đãi hiển thị rõ ràng trên ảnh Voucher PNG 4K gửi cho khách mới.',
+      label: 'Mức giảm giá / Quà tặng ưu đãi',
       placeholder: 'Ví dụ: GIẢM 500.000Đ DỊCH VỤ SỨ & NIỀNG RĂNG',
       value: discount,
       setValue: setDiscount,
@@ -492,7 +653,8 @@ export default function VoucherGeneratorStudio({
     },
   ];
 
-  const currentStepData = steps[currentStep - 1];
+  const activeSteps = isCardMode ? cardSteps : voucherSteps;
+  const currentStepData = activeSteps[Math.min(currentStep - 1, activeSteps.length - 1)];
 
   const handleNextStep = async () => {
     if (currentStep === 1) {
@@ -508,7 +670,11 @@ export default function VoucherGeneratorStudio({
       } catch {
         // ignore
       }
-      showToast('Đã thiết lập hoàn tất Thẻ / Voucher 4K! Bạn có thể tải ảnh PNG 4K hoặc chia sẻ ngay.');
+      showToast(
+        isCardMode
+          ? 'Hoàn tất cấu hình Thẻ Thành Viên! Bạn có thể tải PNG 4K hoặc gửi cho khách.'
+          : 'Hoàn tất Voucher Mời Khách! Tải PNG 4K hoặc gửi Link Đặt Hẹn ngay.'
+      );
     }
   };
 
@@ -517,11 +683,6 @@ export default function VoucherGeneratorStudio({
       setCurrentStep(currentStep - 1);
     }
   };
-
-  const cardIdLabel =
-    verifiedEntity?.kind === 'customer'
-      ? `${verifiedEntity.vip?.name?.toUpperCase() || 'CLASSIC'} MEMBER`
-      : 'PARTNER ID';
 
   return (
     <div
@@ -609,8 +770,8 @@ export default function VoucherGeneratorStudio({
               )}
               <span>
                 {verifiedEntity.kind === 'customer'
-                  ? `HẠNG ${verifiedEntity.vip?.name?.toUpperCase()}: ${verifiedEntity.code}`
-                  : `MÃ ĐỐI TÁC: ${verifiedEntity.code}`}
+                  ? `KHÁCH HÀNG (KHÔNG HH) • ${verifiedEntity.vip?.name?.toUpperCase()}: ${verifiedEntity.code}`
+                  : `CTV (NHẬN HOA HỒNG): ${verifiedEntity.code}`}
               </span>
             </div>
           )}
@@ -654,25 +815,65 @@ export default function VoucherGeneratorStudio({
 
       {/* ===================== TRUNG TÂM: LIVE CARD PREVIEW ===================== */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-4 sm:py-6">
+        {/* BỘ CHUYỂN ĐỔI RÕ RÀNG: THẺ THÀNH VIÊN (CRM) vs VOUCHER MỜI KHÁCH (LINK ĐẶT HẸN) */}
+        <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 shadow-lg">
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('card')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                isCardMode
+                  ? 'bg-sky-500 text-white shadow-md'
+                  : 'text-white/70 hover:text-white'
+              }`}
+              title="Cấp cho Khách hàng ĐÃ CÓ DATA trong CRM — tự động khóa hạng & màu theo chi tiêu tích lũy"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Thẻ Thành Viên (KH có Data)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('voucher')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                !isCardMode
+                  ? 'bg-[#FF5722] text-white shadow-md'
+                  : 'text-white/70 hover:text-white'
+              }`}
+              title="Tạo ưu đãi giảm giá để mời khách mới kèm Link đặt hẹn theo form (/dat-lich)"
+            >
+              <Ticket className="w-3.5 h-3.5" />
+              <span>Voucher Mời Khách (Link Đặt Hẹn)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Chú thích ngắn mục đích của từng chế độ */}
+        <p className="mb-3 text-[11px] text-white/70 text-center max-w-xl px-3">
+          {isCardMode
+            ? 'Thẻ Thành Viên: Chỉ cấp cho Khách hàng đã có Data trong CRM — hiển thị Mã ID, Tên IN HOA & hạng VIP tự động theo chi tiêu.'
+            : 'Voucher Mời Khách: Tạo phiếu giảm giá gửi bạn bè / khách mới kèm mã QR & Link form đặt hẹn tự động gắn mã giới thiệu.'}
+        </p>
+
         {/* Chuyển đổi kiểu mã quét: Mã QR vs Barcode */}
         <div className="flex items-center gap-1.5 mb-4 bg-black/40 backdrop-blur-xl px-2 py-1 rounded-full border border-white/10">
           <button
             type="button"
             onClick={() => setCodeType('qr')}
-            className={`px-3 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
               codeType === 'qr'
                 ? 'bg-white text-slate-950 font-bold shadow-md'
                 : 'text-white/60 hover:text-white'
             }`}
           >
             <QrCode className="w-3.5 h-3.5" />
-            <span>Mã QR Quét Lịch</span>
+            <span>{isCardMode ? 'Mã QR Thẻ TV' : 'Mã QR Đặt Hẹn'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setCodeType('barcode')}
-            className={`px-3 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
               codeType === 'barcode'
                 ? 'bg-white text-slate-950 font-bold shadow-md'
                 : 'text-white/60 hover:text-white'
@@ -691,11 +892,11 @@ export default function VoucherGeneratorStudio({
             holderName={activeHolderName}
             idLabel={cardIdLabel}
             branchName={branchName}
-            voucherName={voucherName}
-            discount={discount}
+            voucherName={cardBadgeLabel}
+            discount={cardDiscountLine}
             url={displayShortLink}
-            qrValue={actualBookingUrl}
-            theme={selectedStyle}
+            qrValue={actualActionUrl}
+            theme={isCardMode ? (activeVip.cardTheme || selectedStyle) : selectedStyle}
             codeType={codeType}
           />
         </div>
@@ -703,27 +904,39 @@ export default function VoucherGeneratorStudio({
         {/* 5 Màu Thẻ Thành Viên / Voucher tương ứng 1-1: Classic → Gold → Platinum → Signature → Infinite */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
           {VIP_TIERS.map((tier) => {
-            const isSelected = selectedStyle === tier.cardTheme;
+            const activeTheme = isCardMode ? (activeVip.cardTheme || selectedStyle) : selectedStyle;
+            const isSelected = activeTheme === tier.cardTheme;
             return (
               <button
                 key={tier.id}
                 type="button"
-                onClick={() => setSelectedStyle(tier.cardTheme)}
-                className="group flex flex-col items-center gap-1.5 cursor-pointer focus:outline-none"
-                title={`Màu thẻ hạng ${tier.name} (${tier.shortRule}) — ${tier.cardThemeLabel}`}
+                disabled={isCardMode}
+                onClick={() => {
+                  if (!isCardMode) setSelectedStyle(tier.cardTheme);
+                }}
+                className={`group flex flex-col items-center gap-1.5 focus:outline-none ${
+                  isCardMode ? 'cursor-default' : 'cursor-pointer'
+                }`}
+                title={
+                  isCardMode
+                    ? `Chế độ Thẻ Thành Viên tự động khóa màu theo hạng chi tiêu CRM (${activeVip.name})`
+                    : `Chọn màu Voucher: ${tier.cardThemeLabel}`
+                }
               >
                 <span
                   className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full font-black text-[11px] italic flex items-center justify-center transition-all ${tier.swatchClass} ${
                     isSelected
                       ? 'ring-2 ring-[#FF5722] ring-offset-2 ring-offset-black scale-110 shadow-lg'
-                      : 'opacity-80 group-hover:opacity-100 group-hover:scale-105'
+                      : isCardMode
+                        ? 'opacity-30'
+                        : 'opacity-80 group-hover:opacity-100 group-hover:scale-105'
                   }`}
                 >
                   1H.
                 </span>
                 <span
                   className={`text-[10px] font-bold tracking-wide uppercase transition-colors ${
-                    isSelected ? 'text-[#FF5722]' : 'text-white/60 group-hover:text-white/90'
+                    isSelected ? 'text-[#FF5722]' : 'text-white/50'
                   }`}
                 >
                   {tier.name}
@@ -733,19 +946,27 @@ export default function VoucherGeneratorStudio({
           })}
         </div>
 
+        {isCardMode && (
+          <p className="mt-1.5 text-[10px] text-amber-200/80">
+            Màu Thẻ Thành Viên tự động khóa theo hạng tích lũy thực tế trong CRM ({activeVip.name} — {activeVip.shortRule}).
+          </p>
+        )}
+
         {/* Chỉ dẫn mã QR thật */}
         <div className="mt-3 flex items-center justify-center">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/40 border border-white/10 text-[11px] text-white/80 shadow-md max-w-full">
             <QrCode className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-            <span className="text-white/50 shrink-0">Mã QR thật:</span>
+            <span className="text-white/50 shrink-0">
+              {isCardMode ? 'Link định danh Thẻ:' : 'Link Form Đặt Hẹn:'}
+            </span>
             <a
-              href={actualBookingUrl}
+              href={actualActionUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="font-mono text-teal-300 hover:text-teal-200 hover:underline flex items-center gap-1 font-semibold truncate"
-              title="Nhấn để mở liên kết đặt lịch tương ứng"
+              title={isCardMode ? 'Đường dẫn định danh Thẻ Thành Viên' : 'Mở Form đặt hẹn đã gắn sẵn mã giới thiệu'}
             >
-              <span className="truncate">{actualBookingUrl}</span>
+              <span className="truncate">{actualActionUrl}</span>
               <ExternalLink className="w-3 h-3 text-teal-400 shrink-0" />
             </a>
           </div>
@@ -829,12 +1050,12 @@ export default function VoucherGeneratorStudio({
               <Check className="w-4 h-4 text-teal-400 shrink-0" />
               {verifiedEntity.kind === 'customer' ? (
                 <span>
-                  Thành viên <strong>{verifiedEntity.name}</strong> (<strong>{verifiedEntity.code}</strong>) •{' '}
-                  <strong>Hạng {verifiedEntity.vip?.name}</strong> • Khách được mời xếp F{verifiedEntity.nextDepth} (Hoa hồng CTV {verifiedEntity.ctvRate}%)
+                  Khách hàng <strong>{verifiedEntity.name}</strong> (<strong>{verifiedEntity.code}</strong>) •{' '}
+                  <strong>Hạng {verifiedEntity.vip?.name}</strong> • <strong>KH không nhận hoa hồng</strong> (khi giới thiệu bạn bè xếp F{verifiedEntity.nextDepth}, hoa hồng {verifiedEntity.ctvRate}% tính cho CTV {verifiedEntity.ownerPartnerCode || 'ban đầu'})
                 </span>
               ) : (
                 <span>
-                  Đã xác thực Cộng tác viên: <strong>{verifiedEntity.name}</strong> (<strong>{verifiedEntity.code}</strong>) • Hoa hồng F1 (8%)
+                  Cộng tác viên (CTV): <strong>{verifiedEntity.name}</strong> (<strong>{verifiedEntity.code}</strong>) • <strong>Nhận hoa hồng F1 (8%)</strong>
                 </span>
               )}
             </div>
@@ -850,7 +1071,7 @@ export default function VoucherGeneratorStudio({
             className="px-5 py-2.5 rounded-full bg-white text-slate-950 font-bold text-xs tracking-wide hover:bg-slate-200 active:scale-95 transition-all flex items-center gap-1.5 shadow-lg shadow-black/50 disabled:opacity-50 cursor-pointer"
           >
             {isDownloading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-            <span>📸 Tải Ảnh Voucher (PNG 4K)</span>
+            <span>{isCardMode ? '📸 Tải Thẻ Thành Viên (PNG 4K)' : '📸 Tải Ảnh Voucher (PNG 4K)'}</span>
           </button>
 
           <button
@@ -859,7 +1080,13 @@ export default function VoucherGeneratorStudio({
             className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/15 text-white font-semibold text-xs tracking-wide border border-white/15 active:scale-95 transition-all flex items-center gap-1.5 backdrop-blur-md cursor-pointer"
           >
             {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copiedLink ? 'Đã Copy!' : '🔗 Copy Link Đặt Lịch'}</span>
+            <span>
+              {copiedLink
+                ? 'Đã Copy!'
+                : isCardMode
+                  ? '🔗 Copy Link Thẻ TV'
+                  : '🔗 Copy Link Đặt Hẹn'}
+            </span>
           </button>
 
           <button
@@ -868,10 +1095,10 @@ export default function VoucherGeneratorStudio({
             className="px-4 py-2.5 rounded-full bg-[#0068FF]/30 hover:bg-[#0068FF]/45 text-white font-semibold text-xs tracking-wide border border-[#0068FF]/50 active:scale-95 transition-all flex items-center gap-1.5 backdrop-blur-md cursor-pointer"
           >
             <MessageCircle className="w-3.5 h-3.5 text-blue-300" />
-            <span>{copiedZaloMsg ? 'Đã Soạn Tin!' : '💬 Gửi Qua Zalo'}</span>
+            <span>{copiedZaloMsg ? 'Đã Soạn Tin!' : isCardMode ? '💬 Gửi Thẻ Qua Zalo' : '💬 Gửi Voucher Qua Zalo'}</span>
           </button>
 
-          {onUseVoucherForNewCustomer && (
+          {!isCardMode && onUseVoucherForNewCustomer && (
             <button
               type="button"
               onClick={() => {
@@ -886,15 +1113,17 @@ export default function VoucherGeneratorStudio({
             </button>
           )}
 
-          <a
-            href={actualBookingUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2.5 rounded-full bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 font-semibold text-xs tracking-wide border border-teal-500/40 active:scale-95 transition-all flex items-center gap-1.5 backdrop-blur-md cursor-pointer"
-          >
-            <span>Trải nghiệm Đặt Lịch</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          {!isCardMode && (
+            <a
+              href={actualActionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-2.5 rounded-full bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 font-semibold text-xs tracking-wide border border-teal-500/40 active:scale-95 transition-all flex items-center gap-1.5 backdrop-blur-md cursor-pointer"
+            >
+              <span>Mở Form Đặt Hẹn</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
         </div>
       </footer>
     </div>

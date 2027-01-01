@@ -534,7 +534,10 @@ export default function CustomerModal({
                     {previewUnifiedCode}
                   </span>
                   <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
-                    Tầng F{effectiveDepth} • Hoa hồng CTV {ctvRate}%
+                    CTV nhận {ctvRate}% (F{effectiveDepth})
+                  </span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 border border-slate-300">
+                    KH không nhận hoa hồng (0%)
                   </span>
                 </div>
               </div>

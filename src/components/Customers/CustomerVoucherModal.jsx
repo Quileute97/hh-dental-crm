@@ -7,6 +7,7 @@ import VoucherGeneratorStudio from '../Voucher/VoucherGeneratorStudio';
 export default function CustomerVoucherModal({
   isOpen,
   onClose,
+  initialMode = 'card',
   customer,
   customers = [],
   partners = [],
@@ -28,6 +29,7 @@ export default function CustomerVoucherModal({
   return (
     <div className="fixed inset-0 z-50 bg-[#090D14] overflow-y-auto animate-in fade-in duration-150">
       <VoucherGeneratorStudio
+        initialMode={initialMode}
         initialCustomer={customer}
         customers={customers}
         partners={partners}
