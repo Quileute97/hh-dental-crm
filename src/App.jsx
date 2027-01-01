@@ -1112,12 +1112,31 @@ export default function App() {
               />
 
               {isPartner ? (
-                <RecentReferrals
-                  settlementResult={displayedSettlementResult}
-                  onNavigateTab={setActiveTab}
-                  onViewCustomerProfile={handleViewCustomerProfile}
-                  customers={displayedCustomers}
-                />
+                <div className="space-y-6">
+                  <Suspense fallback={<div className="p-6 text-center text-slate-400 text-xs">Đang tải sơ đồ nhánh...</div>}>
+                    <PartnerTree
+                      partners={displayedPartners}
+                      customers={displayedCustomers}
+                      visits={data.visits}
+                      settlementResult={displayedSettlementResult}
+                      onAddPartner={handleOpenNewPartner}
+                      onSelectPartner={() => setPartnerSelfProfileOpen(true)}
+                      onCopyReferralLink={handleCopyPartnerReferralLink}
+                      onAddCustomerForPartner={handleOpenPartnerAddCustomer}
+                      onViewCustomerProfile={handleViewCustomerProfile}
+                      onOpenCustomerCard={handleOpenCustomerCard}
+                      onOpenCustomerVoucher={handleOpenCustomerVoucher}
+                      isBusinessManager={isBusinessManager}
+                      compactHeader={true}
+                    />
+                  </Suspense>
+                  <RecentReferrals
+                    settlementResult={displayedSettlementResult}
+                    onNavigateTab={setActiveTab}
+                    onViewCustomerProfile={handleViewCustomerProfile}
+                    customers={displayedCustomers}
+                  />
+                </div>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                   <div className="lg:col-span-2">
@@ -1202,11 +1221,16 @@ export default function App() {
                   {partnerViewMode === 'tree' ? (
                     <PartnerTree
                       partners={displayedPartners}
+                      customers={data.customers}
+                      visits={data.visits}
                       settlementResult={displayedSettlementResult}
                       onAddPartner={handleOpenNewPartner}
                       onSelectPartner={handleEditPartner}
                       onCopyReferralLink={handleCopyPartnerReferralLink}
                       onAddCustomerForPartner={handleOpenPartnerAddCustomer}
+                      onViewCustomerProfile={handleViewCustomerProfile}
+                      onOpenCustomerCard={handleOpenCustomerCard}
+                      onOpenCustomerVoucher={handleOpenCustomerVoucher}
                       isBusinessManager={isBusinessManager}
                     />
                   ) : (
